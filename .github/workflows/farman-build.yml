@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     if: github.repository == 'khosravimm/farman-rmm'
@@ -33,3 +33,10 @@ jobs:
           name: farman-linux-amd64-candidate
           path: dist/
           if-no-files-found: error
+      - name: Publish isolated server candidate
+        if: github.repository == 'khosravimm/farman-rmm' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="farman-0.27.0-rc-${GITHUB_SHA:0:12}"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Farman 0.27.0 server candidate" --notes "Branding-only server candidate; not an upstream signed update. Source: $GITHUB_SHA" dist/rmmzit-server dist/SHA256SUMS dist/SOURCE_COMMIT dist/THIRD_PARTY_LICENSES.md
