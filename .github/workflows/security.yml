@@ -5,6 +5,9 @@ name: security
 on:
   push:
     branches: [main, develop]
+    paths-ignore:
+      - 'FARMAN.md'
+      - 'README.md'
   pull_request:
     branches: [main]
   schedule:
