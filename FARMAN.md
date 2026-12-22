@@ -1,6 +1,6 @@
 # Farman branding fork — FRM-BRANDING-FORK-001
 
-Version: 0.1.14 | 2026-12-23
+Version: 0.1.15 | 2026-12-23
 
 Farman is a public, branding-only fork of Max-Zit/rmmzit under AGPLv3.
 Upstream baseline: 54de495aaee0290c29071d02c1984fddc20af308.
@@ -56,3 +56,6 @@ Compare successful run 51193012917 with failed publish jobs 158131246918 and 158
 
 ## Publication acceptance
 Run 51198840122: build 158136416933 and publish 158140376710 both succeeded after permission declaration correction a6c69834b48a10a7be21fa2b708d459f21aef3f4. HTTP403 incident resolved for this run; underlying GitHub authorization mechanism not independently established. Security run 51198840115: PostgreSQL17 and licenses passed; remaining jobs pending. No further workflow changes or production deployment required for this gate.
+
+## Final acceptance — revision 0.1.15 — 2026-12-23
+FRM-BRANDING-FORK-001: CLOSED for the agreed branding fork and CI acceptance scope. Build and automatic prerelease publication run 51198840122 PASS; security run 51198840115 all five jobs PASS (Go, race, fuzz, PostgreSQL17, licenses); Scorecard 51198840151 PASS. Accepted source a6c69834b48a10a7be21fa2b708d459f21aef3f4; release farman-0.27.0-rc-a6c69834b48a. Existing operational server remains on previously accepted candidate, not redeployed. Console and fleet acceptance previously recorded. Future upstream changes, full application DR and authenticated web login are outside this closure evidence. No additional CI or production changes required.
