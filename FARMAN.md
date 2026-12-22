@@ -1,0 +1,16 @@
+# Farman branding fork — FRM-BRANDING-FORK-001
+
+Version: 0.1.0 | 2026-12-23
+
+Farman is a public, branding-only fork of Max-Zit/rmmzit under AGPLv3.
+Upstream baseline: 54de495aaee0290c29071d02c1984fddc20af308.
+Branding commit: c8606b905fd154d996a1e92d2fa5bd1e6d5944f1.
+
+## Scope
+Only console display name, browser title, source link, README and matching brand test are modified. Original icons, service identifiers, API, database, agent, update signatures and license remain unchanged. Upstream documentation and attribution remain intact.
+
+## Maintenance
+Daily workflow calls GitHub merge-upstream on main. No force push. A conflict requires review; never discard upstream fixes. Fork Actions must be enabled and token write permission available. Scheduled execution is not yet verified.
+
+## Acceptance and release
+Build from a pinned upstream revision plus branding commit; run web brand test and upstream tests. Record exact source commit, version, artifact hash and test results. Official upstream binaries are not branded builds. Do not change upstream signing keys or redirect agent updates. A branded server upgrade requires backup, compatibility and rollback validation; upstream automatic server updates may overwrite branding. No production deployment until those gates pass.
