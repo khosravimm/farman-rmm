@@ -1,6 +1,6 @@
 # Farman branding fork — FRM-BRANDING-FORK-001
 
-Version: 0.1.10 | 2026-12-23
+Version: 0.1.11 | 2026-12-23
 
 Farman is a public, branding-only fork of Max-Zit/rmmzit under AGPLv3.
 Upstream baseline: 54de495aaee0290c29071d02c1984fddc20af308.
@@ -44,3 +44,6 @@ Resolve latest upstream stable release dynamically; require upstream main to equ
 
 ## CI ancestry correction
 Run 51196471769 job 158128385100 failed at ancestry validation after checkout with depth=1. Set fetch-depth: 0 and persist-credentials: false; retain ancestry gate and add explicit diagnostic. New run pending. No production change.
+
+## Publication permission incident
+Run 51196121108 build passed; publish job 158131246918 failed HTTP 403 at release creation despite reported Contents: write and Metadata: read. Existing releases remain available. Repository Actions permission endpoints could not be inspected through the connector. Do not broaden token permissions or bypass policy without evidence. Await current run 51196676959; if repeated, inspect repository policy and retry failed publish job after correction. SQL backup restore was validated twice in isolated PostgreSQL, including 125 restored user tables; not a full application DR test.
