@@ -1,6 +1,6 @@
 # Farman branding fork — FRM-BRANDING-FORK-001
 
-Version: 0.1.12 | 2026-12-23
+Version: 0.1.13 | 2026-12-23
 
 Farman is a public, branding-only fork of Max-Zit/rmmzit under AGPLv3.
 Upstream baseline: 54de495aaee0290c29071d02c1984fddc20af308.
@@ -50,3 +50,6 @@ Run 51196121108 build passed; publish job 158131246918 failed HTTP 403 at releas
 
 ## Security CI scheduling
 Run 51196677148 was cancelled after a documentation push. Exclude only FARMAN.md and README.md from security push triggers; retain all PR, weekly, manual and code-change checks and existing concurrency. New workflow run pending. Do not interpret cancellation as a security finding.
+
+## Publication permission diagnostic
+Compare successful run 51193012917 with failed publish jobs 158131246918 and 158133004187. Restore workflow-level contents: write declaration while explicitly limiting build job to contents: read and publish job to contents: write. Effective per-job permissions remain unchanged. This is a diagnostic hypothesis, not a confirmed cause of HTTP 403. Dynamic build and artifact 17605433158 passed; archive SHA256 b194ecb0ee9cb3ea7b5d3ef0be8c0f98f173b88ad066401904b4a7524e10fdc5. No production change.
