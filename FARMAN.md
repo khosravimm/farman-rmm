@@ -1,6 +1,6 @@
 # Farman branding fork — FRM-BRANDING-FORK-001
 
-Version: 0.1.4 | 2026-12-23
+Version: 0.1.5 | 2026-12-23
 
 Farman is a public, branding-only fork of Max-Zit/rmmzit under AGPLv3.
 Upstream baseline: 54de495aaee0290c29071d02c1984fddc20af308.
@@ -26,3 +26,6 @@ Task109/run89 and task128/run107 failed at toolchain download DNS resolution, no
 
 ## Candidate gate
 Hosted build runs 51188448920 and 51188633649 passed. Added full upstream tests and Linux amd64 server-only candidate artifact with source commit and SHA256 manifest. Retain upstream agent and signing identity. Candidate is not an upstream signed update; no use of upstream publish script (targets upstream repository). Version 0.27.0 is provisional pending installed server version verification. No production change yet.
+
+## Candidate acceptance evidence
+Run 51188895266 at 31ca7b6d46e618bba5331519cfbff00cf03196ee passed branding, full upstream tests, compilation, packaging and upload. Artifact 17603216104, archive SHA256 fdedb7376438b4409009321284b14e9dff66286a7f248cd022ad2f64e17a4272. Server version 0.27.0 confirmed. Artifact retrieval and local verification pending. Security workflow pending; no production deployment. Artifact is not a signed upstream update.
