@@ -1,6 +1,6 @@
 # Farman branding fork — FRM-BRANDING-FORK-001
 
-Version: 0.1.0 | 2026-12-23
+Version: 0.1.1 | 2026-12-23
 
 Farman is a public, branding-only fork of Max-Zit/rmmzit under AGPLv3.
 Upstream baseline: 54de495aaee0290c29071d02c1984fddc20af308.
@@ -14,3 +14,6 @@ Daily workflow calls GitHub merge-upstream on main. No force push. A conflict re
 
 ## Acceptance and release
 Build from a pinned upstream revision plus branding commit; run web brand test and upstream tests. Record exact source commit, version, artifact hash and test results. Official upstream binaries are not branded builds. Do not change upstream signing keys or redirect agent updates. A branded server upgrade requires backup, compatibility and rollback validation; upstream automatic server updates may overwrite branding. No production deployment until those gates pass.
+
+## Build environment
+Use the exact toolchain declared in go.mod (currently go1.27.5). Download from go.dev and verify SHA256 against official distribution metadata. Build in an isolated CI workspace, not the production RMM server. Run TestBrandName and go build ./... as initial gates. Initial attempts task105/run85 and task107/run87 failed because Go was unavailable; isolated toolchain bootstrap submitted, result pending.
