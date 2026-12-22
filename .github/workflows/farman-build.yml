@@ -14,6 +14,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Resolve upstream release identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags https://github.com/Max-Zit/rmmzit.git main
+          upstream=$(git rev-parse FETCH_HEAD)
+          git merge-base --is-ancestor "$upstream" HEAD
+          tag=$(gh api repos/Max-Zit/rmmzit/releases/latest --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git fetch --no-tags https://github.com/Max-Zit/rmmzit.git "refs/tags/$tag"
+          release=$(git rev-parse 'FETCH_HEAD^{commit}')
+          test "$upstream" = "$release" || { echo 'Upstream main differs from released source; candidate publication withheld'; exit 1; }
+          echo "FARMAN_VERSION=${tag#v}" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -27,10 +40,12 @@ jobs:
       - name: Package Linux server candidate
         run: |
           mkdir -p dist
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=0.27.0" -o dist/rmmzit-server ./cmd/rmmzit-server
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$FARMAN_VERSION" -o dist/rmmzit-server ./cmd/rmmzit-server
           cp THIRD_PARTY_LICENSES.md dist/
           git rev-parse HEAD > dist/SOURCE_COMMIT
-          (cd dist && sha256sum rmmzit-server THIRD_PARTY_LICENSES.md SOURCE_COMMIT > SHA256SUMS)
+          printf '%s\n' "$FARMAN_VERSION" > dist/VERSION
+          ./dist/rmmzit-server -version | grep -Fx "rmmzit-server $FARMAN_VERSION"
+          (cd dist && sha256sum rmmzit-server THIRD_PARTY_LICENSES.md SOURCE_COMMIT VERSION > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: farman-linux-amd64-candidate
@@ -53,6 +68,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="farman-0.27.0-rc-${GITHUB_SHA:0:12}"
+          version=$(cat dist/VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(cat dist/SOURCE_COMMIT)" = "$GITHUB_SHA"
+          tag="farman-$version-rc-${GITHUB_SHA:0:12}"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Farman 0.27.0 server candidate" --notes "Branding-only server candidate; not an upstream signed update. Source: $GITHUB_SHA" dist/rmmzit-server dist/SHA256SUMS dist/SOURCE_COMMIT dist/THIRD_PARTY_LICENSES.md
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Farman $version server candidate" --notes "Branding-only server candidate; not an upstream signed update. Source: $GITHUB_SHA" dist/rmmzit-server dist/SHA256SUMS dist/SOURCE_COMMIT dist/VERSION dist/THIRD_PARTY_LICENSES.md

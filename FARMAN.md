@@ -1,6 +1,6 @@
 # Farman branding fork — FRM-BRANDING-FORK-001
 
-Version: 0.1.8 | 2026-12-23
+Version: 0.1.9 | 2026-12-23
 
 Farman is a public, branding-only fork of Max-Zit/rmmzit under AGPLv3.
 Upstream baseline: 54de495aaee0290c29071d02c1984fddc20af308.
@@ -38,3 +38,6 @@ CI run 51193012917 succeeded. Published prerelease farman-0.27.0-rc-a2b70d9c2323
 
 ## Maintenance correction
 Upstream main still 54de495aaee0290c29071d02c1984fddc20af308; sync workflow active. Added immediate sync on workflow change and explicit build dispatch after changed upstream merge (token-generated push does not trigger ordinary push CI). Build and publish permissions separated; docs-only pushes ignored by build; existing release tag skipped. Fixed server version 0.27.0 must be reviewed before accepting a new upstream version. No automatic production deployment. Security run 51193013095 cancelled; rerun required.
+
+## Release identity gate
+Resolve latest upstream stable release dynamically; require upstream main to equal the release commit and be an ancestor of fork HEAD. If upstream main contains unreleased changes, stop candidate publication until reviewed. Record VERSION in checksum manifest and verify binary version and source commit before publishing. Current upstream v0.27.0 resolves to 54de495aaee0290c29071d02c1984fddc20af308. Sync run 51196121160 passed without new upstream changes. Dynamic gate pending CI. Production upgrade remains controlled, no package hold or diversion.
