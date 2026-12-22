@@ -14,13 +14,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Resolve upstream release identity
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --no-tags https://github.com/Max-Zit/rmmzit.git main
           upstream=$(git rev-parse FETCH_HEAD)
-          git merge-base --is-ancestor "$upstream" HEAD
+          git merge-base --is-ancestor "$upstream" HEAD || { echo "Upstream commit is not an ancestor of fork HEAD"; exit 1; }
           tag=$(gh api repos/Max-Zit/rmmzit/releases/latest --jq .tag_name)
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           git fetch --no-tags https://github.com/Max-Zit/rmmzit.git "refs/tags/$tag"
