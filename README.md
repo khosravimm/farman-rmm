@@ -1,4 +1,8 @@
-# RMMZit — open-source, self-hosted RMM
+# Farman — فرمان
+
+Farman is a branding-only fork of [RMMZit](https://github.com/Max-Zit/rmmzit). The original engine, agent, protocol and AGPLv3 license are retained. Upstream links and badges below refer to RMMZit. This fork is not an official MaxZit distribution.
+
+## Upstream RMMZit — open-source, self-hosted RMM
 
 [![Latest release](https://img.shields.io/github/v/release/Max-Zit/rmmzit?label=release)](https://github.com/Max-Zit/rmmzit/releases/latest)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPLv3-blue)](LICENSE)

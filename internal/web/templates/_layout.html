@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>{{.T .Title}} · RMMZit</title>
+<title>{{.T .Title}} · Farman</title>
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/app.css?v={{.Asset}}">
 <script src="/static/app.js?v={{.Asset}}" defer></script>
@@ -13,7 +13,7 @@
 {{define "app"}}{{template "head" .}}
 <body class="app">
 <aside class="side" id="side">
-  <a class="brand" href="/">{{template "logo"}}<span>RMM<b>Zit</b></span></a>
+  <a class="brand" href="/">{{template "logo"}}<span>Far<b>man</b></span></a>
   <nav>
     <a href="/" class="{{if eq .Nav "overview"}}on{{end}}">{{template "icon" "overview"}}{{.T "Overview"}}</a>
     <a href="/customers" class="{{if eq .Nav "customers"}}on{{end}}">{{template "icon" "customers"}}{{.T "Customers"}}</a>
@@ -33,7 +33,7 @@
     <a href="/settings/network" class="{{if eq .Nav "settings"}}on{{end}}">{{template "icon" "settings"}}{{.T "Settings"}}</a>
     {{end}}
   </nav>
-  <div class="side-foot"><a class="support-link" href="https://portal.maxzit.com/tickets/new?product=rmmzit&amp;version=server%20{{.Version}}" target="_blank" rel="noopener" title="{{.T "Paid support by MaxZit: open a ticket in the customer portal"}}">{{template "icon" "support"}} {{.T "Contact support"}}</a><a class="bug-link" href="https://github.com/Max-Zit/rmmzit/issues/new?template=bug_report.yml&amp;version=server%20{{.Version}}" target="_blank" rel="noopener">{{template "icon" "bug"}} {{.T "Report a bug"}}</a>RMMZit {{.Version}}<br><a class="src-link" href="https://github.com/Max-Zit/rmmzit{{if ne .Version "dev"}}/tree/v{{.Version}}{{end}}" target="_blank" rel="noopener" title="{{.T "Source code (GNU AGPLv3)"}}">{{.T "AGPLv3 · self-hosted"}}</a><br><span title="{{.T "Times in the console are in this time zone"}}">{{template "icon" "clock"}} {{.Zone}}</span>{{with .Clock}}<br><span id="clock" title="{{$.T "Current time of the server"}}" data-ms="{{.MS}}" data-off="{{.Off}}">{{.Text}}</span>{{end}}</div>
+  <div class="side-foot"><a class="support-link" href="https://portal.maxzit.com/tickets/new?product=rmmzit&amp;version=server%20{{.Version}}" target="_blank" rel="noopener" title="{{.T "Paid support by MaxZit: open a ticket in the customer portal"}}">{{template "icon" "support"}} {{.T "Contact support"}}</a><a class="bug-link" href="https://github.com/Max-Zit/rmmzit/issues/new?template=bug_report.yml&amp;version=server%20{{.Version}}" target="_blank" rel="noopener">{{template "icon" "bug"}} {{.T "Report a bug"}}</a>Farman (RMMZit {{.Version}})<br><a class="src-link" href="https://github.com/khosravimm/farman-rmm" target="_blank" rel="noopener" title="{{.T "Source code (GNU AGPLv3)"}}">{{.T "AGPLv3 · self-hosted"}}</a><br><span title="{{.T "Times in the console are in this time zone"}}">{{template "icon" "clock"}} {{.Zone}}</span>{{with .Clock}}<br><span id="clock" title="{{$.T "Current time of the server"}}" data-ms="{{.MS}}" data-off="{{.Off}}">{{.Text}}</span>{{end}}</div>
 </aside>
 <div class="scrim" data-close="#side"></div>
 <div class="shell">
@@ -64,7 +64,7 @@
 {{define "guest"}}{{template "head" .}}
 <body class="guest">
 <main class="guest-main">
-  <div class="guest-brand">{{template "logo"}}<span>RMM<b>Zit</b></span></div>
+  <div class="guest-brand">{{template "logo"}}<span>Far<b>man</b></span></div>
   <div class="guest-card">
     {{if .Flash}}{{if .FlashErr}}<div class="flash err" role="alert">{{template "icon" "alert"}}<span>{{.Flash}}</span></div>{{else}}<div class="flash ok" role="status">{{template "icon" "check"}}<span>{{.Flash}}</span></div>{{end}}{{end}}
     {{if .Error}}<div class="flash err" role="alert">{{template "icon" "alert"}}<span>{{.Error}}</span></div>{{end}}

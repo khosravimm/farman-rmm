@@ -1,0 +1,19 @@
+name: Farman upstream sync
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: farman-upstream-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.repository == 'khosravimm/farman-rmm'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge upstream into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST repos/khosravimm/farman-rmm/merge-upstream -f branch=main
