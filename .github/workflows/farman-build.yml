@@ -19,3 +19,17 @@ jobs:
         run: go test ./internal/web -run '^TestBrandName$' -count=1
       - name: Build gate
         run: go build ./...
+      - name: Full upstream test gate
+        run: go test ./...
+      - name: Package Linux server candidate
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=0.27.0" -o dist/rmmzit-server ./cmd/rmmzit-server
+          cp THIRD_PARTY_LICENSES.md dist/
+          git rev-parse HEAD > dist/SOURCE_COMMIT
+          (cd dist && sha256sum rmmzit-server THIRD_PARTY_LICENSES.md SOURCE_COMMIT > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farman-linux-amd64-candidate
+          path: dist/
+          if-no-files-found: error
