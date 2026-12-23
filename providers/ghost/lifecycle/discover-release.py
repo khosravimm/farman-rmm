@@ -98,7 +98,7 @@ def main() -> None:
             ).stdout.strip()
             expected_remote = "https://github.com/khosravimm/farman-rmm"
             if remote_url != expected_remote:
-                print("BANK_REMOTE_INVALID", remote_url)
+                print("BANK_REMOTE_INVALID")
                 sys.exit(1)
 
             # Stage verified package files
