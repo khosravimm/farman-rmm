@@ -25,3 +25,28 @@ Commit/release identifiers, native job/run IDs and per-device results, tool call
 
 ## Owner clarification — reuse first
 A01 begins with recovery and gap analysis of archived repositories, not greenfield design. Read-only references: khosravimm/farman at 176d7df6e762dfd5a42aa796c5b0ff16e1805aa0 and khosravimm/farman-public at befdf3fbe391987811d7eaff0196cfe44a4ea400, cloned under LAB-GitLab github-workspaces. The former contains Ghost integration reports v0.1.0–v0.1.16, provider, router, installer, Windows transport, schemas, tests and skill lifecycle documentation. Compare current assets against legacy assets and documented operational evidence; classify reuse unchanged, adapt integration only, or genuinely missing. Do not copy legacy core, controller or mission-state infrastructure wholesale. Archived repositories remain read-only; only canonical main is the product reference. D01–D03 implement gaps, not duplicate existing work.
+
+
+## Execution plan revision 1.1.0 — reuse analysis, 2026-12-23
+This revision supersedes the work-package descriptions above where they conflict. Scope remains unchanged. Integration release 1.1.0 remains proposed, not released.
+
+### Recovered assets and evidence
+- Archived farman main 176d7df6: provider, fixed-target router, component installer with rollback, Windows register-transport.ps1 and invoke.ps1, Windows/Linux schemas, ghost-native skill, provider tests, oauth-skill-candidate packaging workflow, skill build/contract capture utilities and historical reports v0.1.0–v0.1.16.
+- Archived farman-public main befdf3fb: portable agent-plugin skill assets and release workflows. No Ghost-named tracked files identified in initial main inventory.
+- Historical Safe-Laptop evidence: task165/run142 installed Ghost 0.24.8 integrity and 54-tool MCP PASS; task170/run147 and existing user-session connector demonstrate shell and interactive fixture actions (E2 limited). Do not repeat initial Ghost capability research.
+- Current canonical integration already contains provider, router, transport, schemas and packaging scripts. Reuse these first. Archived core/controller/mission-state infrastructure must not be transplanted.
+- Upstream Ghost native installer and health/version commands are reuse candidates; confirm exact v0.24.8 unattended behavior before choosing wrapper invocation. Do not rewrite upstream installation logic unnecessarily.
+
+### Revised work packages
+| ID | Owner | Work and deliverable | Dependency |
+|---|---|---|---|
+| A01 | Analyst/designer | Targeted history/branch search of archived assets; compare current and legacy code; verify native script library/schedule API, upstream installer and session/output capabilities; resolve non-modifying integration entry point; deliver file-level reuse/gap matrix and shared contract. | None |
+| D01 | Programmer | Adapt native installer with Windows/Linux wrappers, stable path, version manifest, idempotency, configuration preservation and rollback; reuse existing Windows transport. | A01 |
+| D02 | Programmer | Adapt existing provider/router to explicit device_id and native device registry, OS-specific schemas, native session/output support where available; preserve existing calls where feasible; no core patch or access-management change. | A01 |
+| D03 | Programmer | Update existing ghost-native skill and schemas, add lifecycle guidance; reuse contract capture/build tools as applicable. | A01 |
+| D04 | Programmer | Adapt existing component build and packaging recipe on LAB-GitLab; publish versioned candidate in canonical repository with hashes and upgrade instructions. | D01,D02,D03 |
+| D05 | Programmer | Register wrappers in native Script Library; configure native group targeting and recurring schedules; execute grouped deployment and retry failures; record per-device outcomes. | D04 |
+| V01 | Auditor | Single final acceptance: installation, update, no-op, rollback, new device enrollment, explicit MCP target selection, native capabilities/output, independent upgrade preservation, unchanged original products. Promote stable only on evidence. | D05 |
+
+### Execution constraints and status
+A01 remains in progress: archived clones are shallow; remote branches identified but full relevant history not yet examined. Exact native registration API, session persistence, large-output transport and compliant extension entry point remain unresolved. Do not assume absent capabilities until targeted recovery is complete. If an interface cannot satisfy a requirement without core modification, record the gap rather than modifying either product. No new infrastructure or discretionary restrictions. Existing production integration remains available. No intermediate approval gates. D01–V01 pending. Only documentation changed in this revision.
