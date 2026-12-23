@@ -38,9 +38,9 @@ def main():
     db = os.environ.get("RMMZIT_DB")
     if not db:
         raise RuntimeError("RMMZIT_DB must be supplied by the existing installer environment")
-    env = dict(os.environ, PGDATABASE=db)
+    env = dict(os.environ)
     def sql(statement):
-        subprocess.run(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "-"], input=statement, text=True, env=env, check=True)
+        subprocess.run(["psql", "-X", "-d", db, "-v", "ON_ERROR_STOP=1", "-f", "-"], input=statement, text=True, env=env, check=True)
     if args.check:
         sql("SELECT 1 FROM scripts LIMIT 0; SELECT 1 FROM script_schedules LIMIT 0;")
         return
