@@ -1,5 +1,5 @@
 # Farman Architecture Baseline — FAB-001
-نسخه سند: 0.1.4 | تاریخ: 2026-12-24
+نسخه سند: 0.1.5 | تاریخ: 2026-12-24
 وضعیت: مرجع حاکم بر اصلاحات، با شکاف‌های شناخت صریح؛ پذیرش عملیاتی محصول هنوز باز است.
 مالک: مالک پروژه فرمان | مسئول نگهداری: تحلیلگر/طراح
 مخزن یگانه: khosravimm/farman-rmm، شاخه main
@@ -161,6 +161,12 @@ FAB-R03/R05، GAP-02/GAP-06: Job 620 / Task 746 / Run 711، exit 0، 43 ms، ب�
 - Workspaceهای بازیابی روی LAB-GitLab: farman-rmm، farman-ghost-build.o2utOs، ghost-final.ucu0p5، ghost-patcher.bWtMXR، ghost-patcher.yKMSnV، ghost-release، ghost-updater.A6tA3c. صرف وجود مسیر دلیل اعتبار artifact نیست. مخازن تاریخی فقط خواندنی.
 - GAP-02 باز؛ هیچ تغییر اجرایی یا T14 انجام نشده.
 
+## 9.5 بازیابی سوابق نصب MCP — 2026-12-24
+- Job 623 / Task 749 / Run 714، exit 0، 173 ms: farman-mcp.service با User/Group=farman-mcp، StateDirectory=farman-mcp، Restart=on-failure، After=rmmzit-server.service و credential.conf موجود. جست‌وجوی محدود سرور و GitLab installer مستقل را پیدا نکرد.
+- بانک D:/AI-LAB/Scripts شامل controller، adapter، verifier و اسکریپت‌های auth/native-rc30/errors-rc34/sequential-rc37/reconcile/recovery است. سند KnowledgeBase/Architecture/FRM-RMMZIT-MCP-001.md در بخش rc37 صریحاً بسته‌بندی را تا پذیرش یکپارچه و تصویب مالک به تعویق انداخته است. خروجی سند ناقص (truncated) بود؛ تاریخچه rc24–40 مشاهده شد.
+- SHA256 نسخه‌های بانک controller=d1f805f4fa10c556f217d0d7905e29aa79f3530c995f766a7ac1147951c91b28، adapter=b683b328000b77c445bcf682d559d889b75fbc7dfcb785b0986ebaa09d5a6930 (بدون فاصله)، verifier=2cc0ec2b3d9e8d63ccc5c848018fbf2978dbfb1ef66e750fd659beb6e9d88c5e. Controller بانک با نسخه عملیاتی یکسان نیست؛ جایگزینی مستقیم ممنوع.
+- پیشنهاد GAP-02: بسته‌بندی مؤلفه‌های عملیاتی موجود در چرخه انتشار، بدون معماری جدید. هنوز پیاده‌سازی نشده. ممیزی مستقل GitHub-only باید کمبود source و شواهد خارج مخزن را صریح اعلام کند.
+
 ## 10. تاریخچه نسخه
 | نسخه | تاریخ | تغییر |
 |---|---|---|
@@ -169,4 +175,5 @@ FAB-R03/R05، GAP-02/GAP-06: Job 620 / Task 746 / Run 711، exit 0، 43 ms، ب�
 | 0.1.2 | 2026-12-24 | ثبت قرارداد اولیه Adapter، وابستگی‌ها و منشأ تاریخی Controller |
 | 0.1.3 | 2026-12-24 | مطالعه کامل بدنه شش فایل MCP و ثبت مسیر اجرا و محدودیت شناخت |
 | 0.1.4 | 2026-12-24 | تطابق SHA256 Controller و مطالعه Installer تاریخی Ghost |
+| 0.1.5 | 2026-12-24 | ثبت منشأ تاریخی نصب و قرارداد سرویس برای ممیزی مستقل |
 نسخه سند مستقل از نسخه Farman و Ghost است. اصلاح شناخت/شواهد patch، توسعه قرارداد minor، تغییر مصوب معماری major؛ تاریخچه Git و این جدول حفظ شود.
