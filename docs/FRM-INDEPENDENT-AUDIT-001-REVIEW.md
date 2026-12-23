@@ -27,3 +27,7 @@
 
 ## ترتیب اصلاح در مأموریت جاری
 Build/Release و sync، Installer/Upgrade، بسته‌بندی MCP موجود، اصلاح Sequence/Router، Patcher و Windows transport، T14 و T15. یافته‌ها تا راستی‌آزمایی و اصلاح باز هستند. گزارش Claude از حذف برند در upgrade حمایت می‌کند ولی حذف قطعی MCP/Ghost را تایید نمی‌کند. ادعای DeepSeek درباره نبود برند در binary پذیرفته نیست. گزارش کامل ممیزان در این سند بازنشر نشده است.
+
+## 2026-12-24 — اجرای اصلاحات
+- C-F03: upstream v0.28.0 merged in f5ce74f; build 51458295173 success; candidate published.
+- C-F15: source patcher now rejects older Ghost bundles before mutation and permits equal-version repair. Release/deployment and T14 pending.

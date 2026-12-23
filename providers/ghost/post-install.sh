@@ -14,28 +14,21 @@ test -f "$bundle/lifecycle/sync-os-tags.py"
 test -f "$bundle/lifecycle/discover-release.py"
 test -f "$bundle/lifecycle/ensure-linux.sh"
 test -f "$bundle/lifecycle/ensure-windows.ps1"
+version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream_version"])' "$bundle/lifecycle/release.json")
+active_file="$root/skills/ghost-native/.active-version"
+if [[ -f "$active_file" ]]; then
+  active_version=$(cat "$active_file")
+  if [[ -n "$active_version" && "$active_version" != "$version" && "$(printf '%s\n%s\n' "$version" "$active_version" | sort -V | head -n1)" == "$version" ]]; then
+    echo "Refusing older Ghost bundle $version (active: $active_version)"
+    exit 1
+  fi
+fi
+# Equal versions are intentionally eligible for repair.
 python3 "$bundle/lifecycle/sync-os-tags.py"
 python3 "$bundle/register-native.py" --bundle "$bundle" --check
-version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream_version"])' "$bundle/lifecycle/release.json")
-# Determine if downgrade safeguard is needed
-bundle_version=$(python3 -c "import json,sys;print(json.load(open('$bundle/lifecycle/release.json'))['upstream_version'])")
-active_file="$root/skills/ghost-native/.active-version"
-skip_router_update=0
-if [ -f "$active_file" ]; then
-    active_version=$(cat "$active_file")
-    if [ -n "$active_version" ] && [ "$(printf "%s\n%s" "$bundle_version" "$active_version" | sort -V | head -n1)" = "$bundle_version" ]; then
-        skip_router_update=1
-    fi
-fi
-
-if [ "$skip_router_update" -eq 0 ]; then
-    python3 "$bundle/update-router-skills.py" --bundle "$bundle" --root "$root" --version "$version" \
-      --windows-tools "$bundle/runtime/skills/ghost-native/tools.json" \
-      --linux-tools "$bundle/runtime/skills/ghost-native/linux-tools.json"
-fi
-# python3 "$bundle/update-router-skills.py" --bundle "$bundle" --root "$root" --version "$version" \
- #--windows-tools "$bundle/runtime/skills/ghost-native/tools.json" \
- #--linux-tools "$bundle/runtime/skills/ghost-native/linux-tools.json"
+python3 "$bundle/update-router-skills.py" --bundle "$bundle" --root "$root" --version "$version" \
+  --windows-tools "$bundle/runtime/skills/ghost-native/tools.json" \
+  --linux-tools "$bundle/runtime/skills/ghost-native/linux-tools.json"
 # Retain the existing integration assets for scheduled updates.
 persistent="$root/ghost-component"
 if [[ "$bundle" != "$persistent" ]]; then
