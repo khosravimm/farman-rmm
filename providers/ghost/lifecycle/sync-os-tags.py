@@ -15,13 +15,13 @@ WHERE dt.tag_id=t.id AND dt.device_id=d.id
 AND t.created_by='farman-postinstall'
 AND t.name IN ('OS-Linux','OS-Windows')
 AND t.name IS DISTINCT FROM CASE
- WHEN lower(d.os) LIKE 'linux%' THEN 'OS-Linux'
- WHEN lower(d.os) LIKE 'windows%' THEN 'OS-Windows'
+ WHEN lower(d.os) ~ '(linux|ubuntu|debian|fedora|centos|rocky|almalinux|suse|arch linux)' THEN 'OS-Linux'
+ WHEN lower(d.os) LIKE '%windows%' THEN 'OS-Windows'
  END;
 INSERT INTO device_tags(device_id,tag_id)
 SELECT d.id,t.id FROM devices d JOIN tags t ON t.name=CASE
- WHEN lower(d.os) LIKE 'linux%' THEN 'OS-Linux'
- WHEN lower(d.os) LIKE 'windows%' THEN 'OS-Windows'
+ WHEN lower(d.os) ~ '(linux|ubuntu|debian|fedora|centos|rocky|almalinux|suse|arch linux)' THEN 'OS-Linux'
+ WHEN lower(d.os) LIKE '%windows%' THEN 'OS-Windows'
  END
 WHERE t.created_by='farman-postinstall'
 AND NOT EXISTS (SELECT 1 FROM device_tags dt WHERE dt.device_id=d.id AND dt.tag_id=t.id);
