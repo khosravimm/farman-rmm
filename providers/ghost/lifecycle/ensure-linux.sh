@@ -21,7 +21,7 @@ exec 9>"$root/.install.lock"
 flock 9
 work=$(mktemp -d "$root/.stage.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-curl -fSL --retry 2 "https://github.com/NORTHTEKDevs/ghost/releases/download/v$version/$archive" -o "$work/$archive"
+curl -fSL --retry 2 "${GHOST_PACKAGE_BASE_URL:?Central package bank URL required}/$version/$archive" -o "$work/$archive"
 printf '%s  %s\n' "$sha" "$work/$archive" | sha256sum -c -
 mkdir "$work/unpack" "$work/install"
 tar -xzf "$work/$archive" -C "$work/unpack"
