@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
+import subprocess
 import urllib.request
 
 URL = "https://api.github.com/repos/NORTHTEKDevs/ghost/releases/latest"
@@ -64,6 +65,41 @@ def main():
         publish_json(target / "release.json")
         publish_json(BANK / "release.json")
     print(json.dumps(manifest, indent=2))
+    bundle = os.environ.get("GHOST_INTEGRATION_BUNDLE")
+    if bundle:
+        root = Path(os.environ.get("FARMAN_ROOT", "/opt/farman-mcp"))
+        marker = root / "skills/ghost-native/.active-version"
+        if marker.exists() and marker.read_text().strip() == manifest["upstream_version"]:
+            print("Router and Skills already active")
+            return
+        # Native Manager run history supplies actual schemas only after successful installation.
+        db = os.environ["RMMZIT_DB"]
+        sql = """SELECT DISTINCT ON (j.name) json_build_object('name',j.name,'output',r.output)
+FROM script_runs r JOIN script_jobs j ON j.id=r.job_id
+WHERE j.name IN ('Farman Ghost Ensure Linux','Farman Ghost Ensure Windows')
+AND r.exit_code=0 AND NOT r.timed_out AND NOT r.truncated
+AND r.output LIKE '%GHOST_SCHEMA:%'
+ORDER BY j.name,r.id DESC"""
+        rows = subprocess.check_output(["psql","-XAt","-d",db,"-v","ON_ERROR_STOP=1","-c",sql],text=True)
+        schemas = {}
+        for line in rows.splitlines():
+            row = json.loads(line)
+            for entry in row["output"].splitlines():
+                if entry.startswith("GHOST_SCHEMA:"):
+                    item = json.loads(entry[len("GHOST_SCHEMA:"):])
+                    if item["version"] == manifest["upstream_version"]:
+                        schemas[row["name"].rsplit(" ",1)[-1].lower()] = item["tools"]
+        if not all(k in schemas for k in ("linux","windows")):
+            print("Router update pending successful native Manager schema capture")
+            return
+        with tempfile.TemporaryDirectory() as work:
+            paths = {}
+            for platform in ("linux","windows"):
+                paths[platform] = Path(work) / (platform + ".json")
+                paths[platform].write_text(json.dumps(schemas[platform]))
+            subprocess.run([str(root / "venv/bin/python"), str(Path(bundle) / "update-router-skills.py"),
+                "--bundle", bundle, "--root", str(root), "--version", manifest["upstream_version"],
+                "--linux-tools", str(paths["linux"]), "--windows-tools", str(paths["windows"])], check=True)
 
 if __name__ == "__main__":
     main()
