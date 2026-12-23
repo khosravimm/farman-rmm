@@ -119,12 +119,35 @@ echo "$PKG_SHA  $WORK/$PKG" | sha256sum -c - >/dev/null || die "the checksum of 
 FRESH=1
 [ -f /etc/rmmzit/server.env ] && ! grep -q 'CHANGE_ME' /etc/rmmzit/server.env && FRESH=0
 
+# Preserve a branded/customized operational binary. A Farman-branded server can
+# share the upstream package version but differ in binary content; replacing it
+# with the upstream package breaks branding. Only skip package replacement when
+# the existing installed binary fails package verification.
+SKIP_PKG=0
+if [ $FRESH = 0 ] && [ "${FARMAN_FORCE_PACKAGE_INSTALL:-0}" != "1" ]; then
+    if [ $PM = apt ] && command -v dpkg >/dev/null 2>&1 && dpkg -s rmmzit-server >/dev/null 2>&1; then
+        if dpkg -V rmmzit-server 2>/dev/null | grep -q '/usr/bin/rmmzit-server'; then
+            SKIP_PKG=1
+            echo "Detected modified /usr/bin/rmmzit-server (branded/preserved build); skipping upstream package replacement."
+        fi
+    elif [ $PM = dnf ] && command -v rpm >/dev/null 2>&1 && rpm -q rmmzit-server >/dev/null 2>&1; then
+        if rpm -V rmmzit-server 2>/dev/null | grep -q '/usr/bin/rmmzit-server'; then
+            SKIP_PKG=1
+            echo "Detected modified /usr/bin/rmmzit-server (branded/preserved build); skipping upstream package replacement."
+        fi
+    fi
+fi
+
 say "Installing RMMZit $REL_VERSION"
 chmod 644 "$WORK/$PKG"
-if [ $PM = apt ]; then
-    apt-get install -y -q "$WORK/$PKG"
+if [ $SKIP_PKG = 1 ]; then
+    echo "Keeping existing rmmzit-server binary; running post-install integration only."
 else
-    dnf install -y -q "$WORK/$PKG"
+    if [ $PM = apt ]; then
+        apt-get install -y -q "$WORK/$PKG"
+    else
+        dnf install -y -q "$WORK/$PKG"
+    fi
 fi
 
 if [ $FRESH = 1 ]; then

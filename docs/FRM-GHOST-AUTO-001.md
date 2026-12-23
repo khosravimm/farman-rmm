@@ -126,3 +126,12 @@ T13/T14 remain open until executed on LAB-RMMZit. This environment has no direct
 
 ### T13 preflight correction — 2026-12-23
 Native Job 496 / Run 548, exit 0: running and on-disk /usr/bin/rmmzit-server SHA256 d92a6dd115346987eb5dbe4a9f669eef824af99426c714a90c5efae4b6dcc8ac matches branded candidate recorded in FARMAN.md. dpkg -V rmmzit-server reports checksum mismatch for the binary. Installed package metadata 0.27.0 does not establish upstream binary identity. Installer SHA256 b4c2a785dd06c2f2f78b1ea2b47f4f12c8d15a7a5ed5ecf31942da5c32c04b47 and syntax verified. T13 installation not executed: preserve branded binary and resolve installer package behavior before deployment. Native UI upgrade hook remains open. No source or runtime changes in this preflight.
+
+### T11 installer fix — preserve branded binary (2026-12-23)
+`packaging/install.sh` now detects a modified installed `/usr/bin/rmmzit-server` (`dpkg -V`/`rpm -V`) on an existing server and skips upstream package replacement while still running config/service checks and the Farman Ghost post-install patcher. Fresh installs and unmodified upstream installs still install the verified signed package as before. `FARMAN_FORCE_PACKAGE_INSTALL=1` allows explicit package replacement when intentionally requested. No Ghost script, RMMZit core, architecture, or publish mechanism changed.
+
+T13 command (run on LAB-RMMZit as root via Farman MCP; preserves branded binary/config):
+```
+curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packaging/install.sh | sudo sh -s -- --version 0.27.0
+```
+Expected evidence: message `Detected modified /usr/bin/rmmzit-server ... skipping upstream package replacement`, then `Applying Farman Ghost post-install patcher` and `Farman Ghost post-install completed`; `sha256sum /usr/bin/rmmzit-server` remains `d92a6dd115346987eb5dbe4a9f669eef824af99426c714a90c5efae4b6dcc8ac`; service active; `GHOST_PACKAGE_BASE_URL` present in `/etc/rmmzit/server.env`.
