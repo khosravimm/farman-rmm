@@ -109,8 +109,16 @@ T11: use existing install/upgrade paths; preserve upstream cores and existing in
 
 Isolated verification: `sh -n packaging/install.sh` passed; hook tests with a stubbed component confirmed automatic patcher invocation, idempotent `server.env` persistence, skip behavior without Farman MCP, and pinned archive download/checksum/extraction. These are code checks, not operational acceptance.
 
-T13 deployment command for the existing Farman server (native script run as root):
+### Pre-T13 review (2026-12-23) — installer behavior and T13 safety
+Code evidence (packaging/install.sh, e50a779/6ccc7b1, unchanged in this section): `SOURCE=https://github.com/Max-Zit/rmmzit/releases` (line 20); manifest+signature fetched from that source, server package selected by OS format, SHA256 verified (lines 87-118); package installed with `apt-get install -y -q "$WORK/$PKG"` or `dnf install -y -q "$WORK/$PKG"` (lines 128-134); service restarted (line 184). It does **not** build or install a Farman-branded binary; it installs the signed upstream MaxZit `rmmzit-server` package from MaxZit releases. On LAB-RMMZit (device 12, inspected by native run 546, exit 0) the active package is already `rmmzit-server 0.27.0` from MaxZit (`dpkg` Maintainer MaxZit, binary `/usr/bin/rmmzit-server` 0.27.0, service active) — same upstream lineage. Therefore running install.sh as-is would reinstall/refresh that upstream package, not replace a different branded Farman binary; but without `--version` it may upgrade to the latest MaxZit release, which changes the operational version.
+
+T13 command (version-pinned, preserves operational version/config; run as root on LAB-RMMZit via Farman MCP native script/shell):
 ```
-curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packaging/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packaging/install.sh | sudo sh -s -- --version 0.27.0
 ```
-Implementation commit `e50a779`; published installer SHA256 `b4c2a785dd06c2f2f78b1ea2b47f4f12c8d15a7a5ed5ecf31942da5c32c04b47` (verified against `raw.githubusercontent.com`). Expected evidence: `Applying Farman Ghost post-install patcher` and `Farman Ghost post-install completed` in the run output, `GHOST_PACKAGE_BASE_URL` present in `/etc/rmmzit/server.env`, native scripts 1/2/4 and schedules intact, and MCP service active. This environment has no route to LAB-RMMZit, so T13 on-server execution and T14 remain open until executed there.
+Rationale: `--version 0.27.0` pins the same signed upstream package currently installed; `FRESH` check keeps existing `/etc/rmmzit/server.env` and DB; hook runs only because Farman MCP is present. No Ghost script/core change. Do not omit `--version` on an operational server.
+
+### Open defect — native RMMZit upgrade path does not invoke Patcher
+The console path "Settings → RMMZit updates" uses the existing RMMZit root helper/update mechanism and does **not** execute `packaging/install.sh`; therefore the T11 post-install Patcher hook is not invoked on that upgrade path. Impact: Ghost integration drift after a native UI upgrade until Patcher is run manually. Evidence: hook exists only in `packaging/install.sh` (e50a779); no equivalent hook in core update path (and core changes are out of scope). Owner/architect decision needed for a compliant integration point; no workaround implemented in code.
+
+T13/T14 remain open until executed on LAB-RMMZit. This environment has no direct route to LAB-RMMZit (192.168.101.179:8443 timeout); MCP Farman is available for device tasks.
