@@ -1,5 +1,5 @@
 # Farman Architecture Baseline — FAB-001
-نسخه سند: 0.1.5 | تاریخ: 2026-12-24
+نسخه سند: 0.1.6 | تاریخ: 2026-12-24
 وضعیت: مرجع حاکم بر اصلاحات، با شکاف‌های شناخت صریح؛ پذیرش عملیاتی محصول هنوز باز است.
 مالک: مالک پروژه فرمان | مسئول نگهداری: تحلیلگر/طراح
 مخزن یگانه: khosravimm/farman-rmm، شاخه main
@@ -167,6 +167,13 @@ FAB-R03/R05، GAP-02/GAP-06: Job 620 / Task 746 / Run 711، exit 0، 43 ms، ب�
 - SHA256 نسخه‌های بانک controller=d1f805f4fa10c556f217d0d7905e29aa79f3530c995f766a7ac1147951c91b28، adapter=b683b328000b77c445bcf682d559d889b75fbc7dfcb785b0986ebaa09d5a6930 (بدون فاصله)، verifier=2cc0ec2b3d9e8d63ccc5c848018fbf2978dbfb1ef66e750fd659beb6e9d88c5e. Controller بانک با نسخه عملیاتی یکسان نیست؛ جایگزینی مستقیم ممنوع.
 - پیشنهاد GAP-02: بسته‌بندی مؤلفه‌های عملیاتی موجود در چرخه انتشار، بدون معماری جدید. هنوز پیاده‌سازی نشده. ممیزی مستقل GitHub-only باید کمبود source و شواهد خارج مخزن را صریح اعلام کند.
 
+## 9.6 آماده‌سازی ممیزی مستقل — 2026-12-24
+- Source عملیاتی ۹ فایل Python در audit/runtime-mcp ثبت شد (commit 945f5e2، task756/run721). SHA256 هر ۹ فایل با Run719 برابر است.
+- پنج Skill، manifest، دو catalog ابزار Ghost، active-version و pip freeze در commit 94c9136 ثبت شدند (task758/run723). این snapshot فقط شاهد ممیزی است؛ نه مسیر نصب یا پیاده‌سازی موازی.
+- LAB-GitLab main همگام و working tree clean؛ 930 فایل tracked قبل از این به‌روزرسانی. بررسی نام فایل‌های موقت/backup/credential مورد قابل حذف نشان نداد؛ internal/backup و internal/legacy کد محصول هستند و حفظ شدند.
+- Gitleaks working-tree scan سه هشدار: دو fixture ناقص PEM در internal/web/diagnostics_internal_test.go:15 و fuzz_internal_test.go:149؛ یک کلید عمومی امضای release در packaging/install.sh:25. بر اساس context این موارد secret عملیاتی نیستند؛ حذف نشدند. تاریخچه کامل Git اسکن نشده است.
+- ممیزی GitHub-only می‌تواند Source موجود و snapshot عملیاتی را بررسی کند. Installer مستقل، lock قابل بازتولید و اسکریپت‌های تاریخی خارج مخزن هنوز به عنوان شواهد ناقص گزارش شوند؛ T14 انجام نشده.
+
 ## 10. تاریخچه نسخه
 | نسخه | تاریخ | تغییر |
 |---|---|---|
@@ -176,4 +183,5 @@ FAB-R03/R05، GAP-02/GAP-06: Job 620 / Task 746 / Run 711، exit 0، 43 ms، ب�
 | 0.1.3 | 2026-12-24 | مطالعه کامل بدنه شش فایل MCP و ثبت مسیر اجرا و محدودیت شناخت |
 | 0.1.4 | 2026-12-24 | تطابق SHA256 Controller و مطالعه Installer تاریخی Ghost |
 | 0.1.5 | 2026-12-24 | ثبت منشأ تاریخی نصب و قرارداد سرویس برای ممیزی مستقل |
+| 0.1.6 | 2026-12-24 | ثبت snapshot عملیاتی و بررسی پاکیزگی برای ممیزی مستقل |
 نسخه سند مستقل از نسخه Farman و Ghost است. اصلاح شناخت/شواهد patch، توسعه قرارداد minor، تغییر مصوب معماری major؛ تاریخچه Git و این جدول حفظ شود.
