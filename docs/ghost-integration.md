@@ -21,3 +21,7 @@ P02 complete: existing provider, route, Windows transport, native schemas and bu
 
 ## Current execution plan
 See [FRM-GHOST-AUTO-001](FRM-GHOST-AUTO-001.md). Owner prohibits changes to original Farman and Ghost code and excludes access management. Installation evidence and remaining work are recorded in that plan.
+
+
+## Operational update — 2026-12-23
+Candidate [1.1.0-candidate.3](https://github.com/khosravimm/farman-rmm/releases/tag/ghost-v1.1.0-candidate.3) published and installed on device 12, run 509 exit 0. Ghost 0.24.8; Windows 54 and Linux 39 tool definitions; OS tags 10 Linux and 2 Windows. Native scripts and schedules registered; MCP service active in run 510. Package bank: [ghost-package-bank](https://github.com/khosravimm/farman-rmm/tree/ghost-package-bank), commit ef6aabb680ac8dda41fc34845b608ffaa8bef9fb. Existing Patcher invoked explicitly, not automatically by main installer. Automatic install/upgrade hook, future bank synchronization, actual per-OS upgrade and final acceptance remain open. See [execution status revision 1.1.2](FRM-GHOST-AUTO-001.md). No core changes or new infrastructure in this documentation update.
