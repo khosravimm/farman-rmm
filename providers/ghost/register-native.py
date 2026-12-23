@@ -46,7 +46,7 @@ def main():
         return
     def literal(value):
         return "'" + str(value).replace("'", "''") + "'"
-    statements = ["BEGIN;", "SET LOCAL standard_conforming_strings=on;"]
+    statements = ["BEGIN;", "SET LOCAL standard_conforming_strings=on;", "LOCK TABLE scripts, script_schedules IN SHARE ROW EXCLUSIVE MODE;"]
     for e in entries:
         name = literal(e["Name"])
         target = literal(json.dumps(e["Target"]))
@@ -54,6 +54,7 @@ def main():
         minute = e["Minute"]
         if not 0 <= minute < 1440 or not 5 <= e["Timeout"] <= 1500:
             raise ValueError("Invalid native schedule or timeout")
+        statements.append(f"""DO $ BEGIN IF EXISTS (SELECT 1 FROM scripts WHERE name={name} AND updated_by<>\'farman-postinstall\') THEN RAISE EXCEPTION \'Managed script name collision\'; END IF; END $;""")
         statements.append(f"""INSERT INTO scripts(name,description,shell,body,timeout,updated_by,updated_at)
 VALUES ({name},'Farman managed Ghost lifecycle',{literal(e['Shell'])},{literal(e['Body'])},{e['Timeout']},'farman-postinstall',now())
 ON CONFLICT(name) DO UPDATE SET body=EXCLUDED.body,shell=EXCLUDED.shell,timeout=EXCLUDED.timeout,updated_at=now()
@@ -63,7 +64,7 @@ SELECT s.id,{target}::jsonb,{days},{minute},true,'farman-postinstall' FROM scrip
 WHERE s.name={name} AND s.updated_by='farman-postinstall'
 AND NOT EXISTS (SELECT 1 FROM script_schedules x WHERE x.script_id=s.id AND x.target={target}::jsonb AND x.days={days} AND x.minute={minute});""")
     statements.append("COMMIT;")
-    sql("\\n".join(statements))
+    sql("\n".join(statements))
 
 if __name__ == "__main__":
     main()
