@@ -3,9 +3,9 @@ set -euo pipefail
 bundle=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=${FARMAN_ROOT:-/opt/farman-mcp}
 if [[ -z "${RMMZIT_DB:-}" ]]; then
- set -a
- source /etc/rmmzit/server.env
- set +a
+  set -a
+  source /etc/rmmzit/server.env
+  set +a
 fi
 test -f "$bundle/register-native.py"
 test -f "$bundle/lifecycle/release.json"
@@ -23,32 +23,59 @@ python3 "$bundle/update-router-skills.py" --bundle "$bundle" --root "$root" --ve
 # Retain the existing integration assets for scheduled updates.
 persistent="$root/ghost-component"
 if [[ "$bundle" != "$persistent" ]]; then
- stage=$(mktemp -d "$root/.ghost-component.XXXXXX")
- cp -a "$bundle/." "$stage/"
- if [[ -d "$persistent" ]]; then mv "$persistent" "$stage.previous"; fi
- mv "$stage" "$persistent"
- if ! python3 "$persistent/register-native.py" --bundle "$persistent"; then
-  mv "$persistent" "$stage.failed"
-  if [[ -d "$stage.previous" ]]; then mv "$stage.previous" "$persistent"; fi
-  exit 1
- fi
- rm -rf "$stage.previous"
+  stage=$(mktemp -d "$root/.ghost-component.XXXXXX")
+  cp -a "$bundle/." "$stage/"
+  if [[ -d "$persistent" ]]; then mv "$persistent" "$stage.previous"; fi
+  mv "$stage" "$persistent"
+  if ! python3 "$persistent/register-native.py" --bundle "$persistent"; then
+    mv "$persistent" "$stage.failed"
+    if [[ -d "$stage.previous" ]]; then mv "$stage.previous" "$persistent"; fi
+    exit 1
+  fi
+  rm -rf "$stage.previous"
 else
- python3 "$persistent/register-native.py" --bundle "$persistent"
+  python3 "$persistent/register-native.py" --bundle "$persistent"
 fi
 
-# NC-03: standard systemd drop-in so the existing Patcher runs after native
-# rmmzit-server restarts/upgrades (ExecStartPost, best-effort; no core change).
-dropin_dir=/etc/systemd/system/rmmzit-server.service.d
+# NC-03: conditional systemd drop‑in execution
+dropin_dir="/etc/systemd/system/rmmzit-server.service.d"
 dropin="$dropin_dir/farman-ghost-postinstall.conf"
 if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
- mkdir -p "$dropin_dir"
- cat > "$dropin" <<CONF
+  mkdir -p "$dropin_dir"
+  cat > "$dropin" <<'CONF'
 [Service]
-# Farman Ghost integration: refresh router/skills/native registrations after
-# RMMZit service (re)start, including post-upgrade restart. Best-effort (-).
-ExecStartPost=-/bin/bash -lc 'test -x $persistent/post-install.sh && $persistent/post-install.sh >/var/log/farman-ghost-postinstall.log 2>&1 || true'
+# Run Ghost Patcher only when the Ghost version has changed.
+ExecStartPost=-/bin/bash -c '
+  persistent="/opt/farman-mcp/ghost-component"
+  ghost_active_file="$persistent/.active-version"
+  ghost_last_file="$persistent/.patcher_last_version"
+  rmmzit_active_file="$persistent/.active-rmmzit-version"
+  rmmzit_last_file="$persistent/.patcher_last_rmmzit_version"
+  ghost_active=""
+  ghost_last=""
+  rmmzit_active=""
+  rmmzit_last=""
+  if [ -f "$ghost_active_file" ]; then ghost_active=$(cat "$ghost_active_file"); fi
+  if [ -f "$ghost_last_file" ]; then ghost_last=$(cat "$ghost_last_file"); fi
+  if command -v rmmzit-server >/dev/null 2>&1; then
+    rmmzit_active=$(rmmzit-server --version 2>/dev/null | awk '{print $2}')
+  fi
+  if [ -f "$rmmzit_last_file" ]; then rmmzit_last=$(cat "$rmmzit_last_file"); fi
+  # Run patcher if either Ghost version or RMMZit version changed
+  if [ "$ghost_active" != "$ghost_last" ] || [ "$rmmzit_active" != "$rmmzit_last" ]; then
+    if [ -x "$persistent/post-install.sh" ]; then
+      "$persistent/post-install.sh" >>/var/log/farman-ghost-patcher.log 2>&1
+      rc=$?
+      echo "$(date +%Y-%m-%dT%H:%M:%S) Patcher exit $rc" >>/var/log/farman-ghost-patcher.log
+      if [ $rc -eq 0 ]; then
+        [ -n "$ghost_active" ] && echo "$ghost_active" > "$ghost_last_file"
+        [ -n "$rmmzit_active" ] && echo "$rmmzit_active" > "$rmmzit_last_file"
+      fi
+    fi
+  fi
+'
 CONF
- systemctl daemon-reload >/dev/null 2>&1 || true
+  systemctl daemon-reload >/dev/null 2>&1 || true
 fi
+
 echo "Farman Ghost post-install completed"
