@@ -15,3 +15,6 @@ Ghost and Farman remain independent complementary products. Expose both through 
 P02: preserve native tool schemas and skill; recover reviewed existing integration source. P03: package native Script installation/update assets for Windows and Linux with verified upstream provenance. P04: version and publish integration through approved GitLab release engineering and this canonical repository; review redistribution rights. P05: final install, upgrade, single-connection access and rollback acceptance. Do not mark deployment or publication complete until evidence exists.
 
 This document records observed behavior, not a new architecture or a release. See FARMAN.md for owner repository correction.
+
+## Implementation update — 2026-12-23
+P02 complete: existing provider, route, Windows transport, native schemas and build/install scripts merged in c5508de. No RMMZit engine or agent changes. P03 endpoint provisioning and upgrade acceptance remain open. P04 publishes the independent Ghost component with SHA256; no agent re-signing or new signing infrastructure is required. Existing upstream signing identity is unchanged. P05 remains the final operational acceptance gate.
