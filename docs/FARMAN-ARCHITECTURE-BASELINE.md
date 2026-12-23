@@ -1,5 +1,5 @@
 # Farman Architecture Baseline — FAB-001
-نسخه سند: 0.1.1 | تاریخ: 2026-12-24
+نسخه سند: 0.1.2 | تاریخ: 2026-12-24
 وضعیت: مرجع حاکم بر اصلاحات، با شکاف‌های شناخت صریح؛ پذیرش عملیاتی محصول هنوز باز است.
 مالک: مالک پروژه فرمان | مسئول نگهداری: تحلیلگر/طراح
 مخزن یگانه: khosravimm/farman-rmm، شاخه main
@@ -139,9 +139,17 @@ T14 تنها Gate عملیاتی موجود: نصب/ارتقای نسخه برن
 - GAP-05 و GAP-06: سند ghost-integration.md رفع NC-01 و موفقیت runs 666–668 و 672–674 را گزارش می‌کند؛ این نوبت مستقلاً بازخوانی نشده‌اند. NC-02 انتشار Git bank مشروط به checkout/auth است؛ GAP-05 باز. NC-03 drop-in در source گزارش شده ولی deployment نسخه اصلاح‌شده و ارتقای واقعی احراز نشده؛ GAP-03/04/07 باز. رفع NC-01 را نباید دوباره به عنوان نقص قطعی شبکه تعریف کرد.
 - گام بعد: بازیابی installer و provenance MCP از سوابق نصب و بانک دانش، مطالعه کامل controller/adapter و قرارداد venv بدون افشای credential، سپس تکمیل قراردادهای FAB و طراحی اصلاحات. هیچ تغییر runtime یا ریبرندینگ انجام نشده؛ T14 باز و T12 حذف‌شده باقی است.
 
+## 9.2 شواهد تکمیلی قرارداد MCP — 2026-12-24
+- FAB-R03 / GAP-02: Job 616 / Task 742 / Run 707، exit 0، 1590 ms، بدون timeout/truncation. AST فایل‌های عملیاتی: controller 125، adapter 43، sequence 49، reconcile 33، recovery migration 28، mission_state 37 خط. وجود فایل به معنی فعال بودن آن نیست.
+- Adapter RMMZit: constructor(certificate, credential)، get(path)، inventory()، task_status(task_id)، run_result(run_id)، post(path,payload,key=None)، submit_script(device_id,shell,script,timeout,key). inventory از /devices استفاده می‌کند. قرارداد بدنه هنوز کامل مطالعه نشده؛ Adapter جدید ایجاد نشود.
+- venv عملیاتی: /opt/farman-mcp/venv؛ mcp 1.30.0، httpx 0.29.0، pydantic 2.14.4، PyJWT 2.15.1، cryptography 51.0.1، starlette 1.11.2، uvicorn 0.58.0. این فهرست جزئی است نه lockfile.
+- LAB-GitLab: checkout تاریخی /home/gitlab-runner/github-workspaces/farman-legacy در 176d7df6e762dfd5a42aa796c5b0ff16e1805aa0؛ providers/ghost/runtime/farman-controller.py و providers/ghost/install-component.sh موجودند. فقط مرجع تاریخی؛ توسعه و انتشار صرفاً canonical. خطای dubious ownership با اجرای Git تحت gitlab-runner رفع شد؛ تنظیم Git تغییر نکرد. Installer کامل MCP هنوز احراز نشده.
+- هیچ تغییر runtime یا معماری؛ GAP-02 و T14 باز.
+
 ## 10. تاریخچه نسخه
 | نسخه | تاریخ | تغییر |
 |---|---|---|
 | 0.1.0 | 2026-12-24 | ایجاد baseline بیرونی، فهرست مسئولیت و رابط، جریان واقعی و شکاف‌های مستند؛ بدون تغییر اجرایی |
 | 0.1.1 | 2026-12-24 | ثبت شواهد زنده MCP، Registry، Job، Artifact و بررسی appliance/promote؛ بدون تغییر معماری |
+| 0.1.2 | 2026-12-24 | ثبت قرارداد اولیه Adapter، وابستگی‌ها و منشأ تاریخی Controller |
 نسخه سند مستقل از نسخه Farman و Ghost است. اصلاح شناخت/شواهد patch، توسعه قرارداد minor، تغییر مصوب معماری major؛ تاریخچه Git و این جدول حفظ شود.
