@@ -97,7 +97,7 @@ def main() -> None:
                 capture_output=True, text=True
             ).stdout.strip()
             expected_remote = "https://github.com/khosravimm/farman-rmm"
-            if expected_remote not in remote_url:
+            if remote_url != expected_remote:
                 print("BANK_REMOTE_INVALID", remote_url)
                 sys.exit(1)
 
