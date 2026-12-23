@@ -1,5 +1,5 @@
 # Farman Architecture Baseline — FAB-001
-نسخه سند: 0.1.0 | تاریخ: 2026-12-24
+نسخه سند: 0.1.1 | تاریخ: 2026-12-24
 وضعیت: مرجع حاکم بر اصلاحات، با شکاف‌های شناخت صریح؛ پذیرش عملیاتی محصول هنوز باز است.
 مالک: مالک پروژه فرمان | مسئول نگهداری: تحلیلگر/طراح
 مخزن یگانه: khosravimm/farman-rmm، شاخه main
@@ -128,8 +128,20 @@ T14 تنها Gate عملیاتی موجود: نصب/ارتقای نسخه برن
 ## 9. حدود شناخت و ادامه مطالعه
 مطالعه مستقیم: دو workflow برند، FARMAN.md، installer، تعریف nfpm و postinstall، سه unit/path مرتبط، helper.go/update.go، update.go، release build/publish/deploy، brand test، همه اسکریپت‌های اصلی Ghost و Router/Provider/Windows transport و اسناد مأموریت.
 باز: مسیر نصب اولیه MCP و منشأ artifact آن در canonical main (فایل controller در tree مشاهده نشد؛ نبود فایل در این شاخه به معنی نبود محصول نیست)، کد دقیق adapter/authorization موجود و قرارداد actual inventory، مسیرهای appliance/docker و native web update entrypoint در حد ارتباط با مأموریت، تطبیق نسخه واقعی deploy با source. تا روشن شدن این موارد، طراحی تفصیلی GAP-02/GAP-03 قطعی نیست.
+## 9.1 تکمیل شواهد عملیاتی — 2026-12-24
+مبنای بررسی جاری: cd02b21ea6e51fe29a545014ac4940672b691a68. شاخه main در آغاز بررسی دقیقاً همین HEAD بود.
+- FAB-R01/R02، GAP-01/GAP-03: Native Job 615 / Task 741 / Run 706، device 12، exit 0، 534 ms، بدون timeout/truncation: SHA256 باینری عملیاتی d92a6dd115346987eb5dbe4a9f669eef824af99426c714a90c5efae4b6dcc8ac با Artifact برند قبلی برابر است. این شاهد حفظ برند فعلی است، نه پذیرش نصب تازه یا ارتقا.
+- FAB-R03، GAP-02/GAP-06: همان Run وجود controller، rmmzit_adapter.py، farman_token_verifier.py، farman_sequence.py، farman_task_reconcile.py، farman_recovery_migration.py، mission_state.py، ghost_provider.py، ghost_route.py و skills/manifest.json را احراز کرد. Controller SHA256 b7a6594d8fc2d807b0f64d0f248030009098e4b6314eb3d0c41e77bb9e312dda. تحلیل AST: import RMMZit از rmmzit_adapter، FastMCP، FarmanTokenVerifier، farman_sequence و install از ghost_route. وجود فایل به معنی ضرورت یا استفاده فعال تمام مؤلفه‌ها نیست.
+- سرویس farman-mcp.service فعال، unit در /etc/systemd/system/farman-mcp.service، کاربر farman-mcp؛ drop-in موجود. Registry زنده ۱۲ دستگاه آنلاین؛ device 12 سرور، 4 GitLab، 1 Win11، 2 Safe-Laptop. Skills زنده: farman-native 0.2.1، knowledge-maintenance 1.0.1، ssh-connect 1.0.1، github-access 1.0.0، ghost-native 1.1.0.
+- قرارداد مشاهده‌شده Job: submit_script با device_id/shell/script/timeout/idempotency_key، UUID کنترل‌کننده و seq، state queued سپس done، native_id=741 و run_id=706؛ run_result شامل exit_code، duration_ms، timed_out، truncated، output. این قرارداد مشاهده‌شده است؛ کد داخلی Adapter هنوز کامل مطالعه نشده.
+- بررسی فهرست Release رسمی: ۲۷ release بازگشت داده شد؛ assetهای برند شامل binary و metadata، Ghost component شامل tar.gz و checksum، و بانک Ghost شامل archive و release.json است. بسته مستقل نصب MCP در این فهرست مشاهده نشد؛ منشأ نصب اولیه هنوز باز است.
+- مطالعه مستقیم packaging/appliance/install.sh: نصب DEB از /root/rmmzit-install، marker appliance و firstboot service؛ در خود این فایل MCP یا Patcher فراخوانی نمی‌شود. tools/release/promote.sh صریحاً Max-Zit/rmmzit را هدف می‌گیرد و مسیر انتشار فرمان نیست.
+- GAP-05 و GAP-06: سند ghost-integration.md رفع NC-01 و موفقیت runs 666–668 و 672–674 را گزارش می‌کند؛ این نوبت مستقلاً بازخوانی نشده‌اند. NC-02 انتشار Git bank مشروط به checkout/auth است؛ GAP-05 باز. NC-03 drop-in در source گزارش شده ولی deployment نسخه اصلاح‌شده و ارتقای واقعی احراز نشده؛ GAP-03/04/07 باز. رفع NC-01 را نباید دوباره به عنوان نقص قطعی شبکه تعریف کرد.
+- گام بعد: بازیابی installer و provenance MCP از سوابق نصب و بانک دانش، مطالعه کامل controller/adapter و قرارداد venv بدون افشای credential، سپس تکمیل قراردادهای FAB و طراحی اصلاحات. هیچ تغییر runtime یا ریبرندینگ انجام نشده؛ T14 باز و T12 حذف‌شده باقی است.
+
 ## 10. تاریخچه نسخه
 | نسخه | تاریخ | تغییر |
 |---|---|---|
 | 0.1.0 | 2026-12-24 | ایجاد baseline بیرونی، فهرست مسئولیت و رابط، جریان واقعی و شکاف‌های مستند؛ بدون تغییر اجرایی |
+| 0.1.1 | 2026-12-24 | ثبت شواهد زنده MCP، Registry، Job، Artifact و بررسی appliance/promote؛ بدون تغییر معماری |
 نسخه سند مستقل از نسخه Farman و Ghost است. اصلاح شناخت/شواهد patch، توسعه قرارداد minor، تغییر مصوب معماری major؛ تاریخچه Git و این جدول حفظ شود.
