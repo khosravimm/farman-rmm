@@ -45,3 +45,12 @@ We confirm reports within a few working days, fix confirmed problems in a new re
 - an end-to-end regression on real Windows and Linux machines (enrollment, monitoring, alerts, remote desktop, terminal, files, scripts, updates, roles, LDAP and SSO), and the appliance images imported on Proxmox, VMware ESXi and Hyper-V.
 
 Findings are fixed before the release; accepted risks are documented in the release notes.
+
+
+## Farman identity security requirement — FRM-SEC-AUTH-001
+
+Owner-approved, mandatory (2026-12-23): Public self-registration in Farman's Logto identity provider MUST remain disabled. The end-user sign-in experience MUST use `signInMode: SignIn`, not `SignInAndRegister` or `Register`. New accounts must be provisioned by authorized administrators; account creation alone must not grant Farman privileges. Existing authorized users and OAuth flows must remain functional. Farman MCP must enforce its required `farman:admin` scope independently of authentication.
+
+This requirement applies to fresh installation, upgrades, repair, restore and operational configuration changes. Acceptance: the public `/api/.well-known/sign-in-exp` response reports `signInMode: SignIn`, the sign-in UI has no Create account option, direct public registration is rejected, and authorized OAuth access remains functional. Any deviation is a security defect and must be corrected before acceptance. Prefer Logto's supported administrative configuration interface.
+
+Operational evidence (2026-12-23): Logto 1.47.0 was changed from `SignInAndRegister` to `SignIn` for the end-user tenant; public configuration API confirmed `SignIn`, and both Logto and Farman MCP services remained active. UI and direct registration rejection were not independently tested in that operation. No account was deleted.
