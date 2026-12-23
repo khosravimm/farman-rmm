@@ -18,3 +18,6 @@ This document records observed behavior, not a new architecture or a release. Se
 
 ## Implementation update — 2026-12-23
 P02 complete: existing provider, route, Windows transport, native schemas and build/install scripts merged in c5508de. No RMMZit engine or agent changes. P03 endpoint provisioning and upgrade acceptance remain open. P04 publishes the independent Ghost component with SHA256; no agent re-signing or new signing infrastructure is required. Existing upstream signing identity is unchanged. P05 remains the final operational acceptance gate.
+
+## Current execution plan
+See [FRM-GHOST-AUTO-001](FRM-GHOST-AUTO-001.md). Owner prohibits changes to original Farman and Ghost code and excludes access management. Installation evidence and remaining work are recorded in that plan.
