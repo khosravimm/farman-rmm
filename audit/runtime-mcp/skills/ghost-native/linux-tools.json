@@ -1,0 +1,1519 @@
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "See a window's controls or text"
+    },
+    "description": "Describe a window's UI as elements {name, role, rect}. Target = window= (title substring; becomes the session anchor) or the current anchor; with neither, the human's foreground window and the response says so (target.source). Never focuses or raises anything. mode=full (default whenever a window is targeted: scoped walk, works on covered windows and hidden-desktop apps), mode=fast (foreground-only quick path, used only when nothing is targeted), mode=text (READ the visible text - the cheapest way to read content), mode=delta (changed elements since since_seq), mode=marks (DEBUG Set-of-Marks image of the target window), mode=selection (selected text of a name/role element in the target window). Any other mode is an invalid-params error. Elements capped at 150 (limit); text at 20000 chars. Use it to read what a window contains; use ghost_snapshot for stable element ids to plan several actions, ghost_find to locate one element, and ghost_screenshot only when pixels matter.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "description": "Max elements (default 150) or chars for mode=text (default 20000); 0 = unlimited elements",
+          "type": "integer"
+        },
+        "mode": {
+          "description": "full=scoped tree (default with a target), fast=foreground quick path, delta=changed only, text=readable text, marks=SoM debug image, selection=selected text of name/role element",
+          "enum": [
+            "fast",
+            "full",
+            "delta",
+            "text",
+            "marks",
+            "selection"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "description": "Element name (mode=selection)",
+          "type": "string"
+        },
+        "role": {
+          "description": "Element role (mode=selection)",
+          "type": "string"
+        },
+        "since_seq": {
+          "description": "Prior snapshot seq for delta mode",
+          "type": "integer"
+        },
+        "window": {
+          "description": "Title substring of the window to describe. Anchors it for later calls. 'foreground' = the human's current window.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_see",
+    "title": "See a window's controls or text"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Find an element"
+    },
+    "description": "Locate an element (name|role|description|text) and return center (always), rect (has_rect=true for UIA/cache hits), source, confidence, name, escalated (true = a network VLM call was paid). Target window = window= (anchored) or the session anchor; else the foreground. Under the default background policy nothing is focused or raised: the lookup is scoped to the window's own UIA subtree, so it works while the window is covered or lives on a hidden desktop. Use it to see where an element is or how many match before acting; ghost_act already finds and acts in one call.",
+    "inputSchema": {
+      "properties": {
+        "description": {
+          "description": "Natural-language description for VLM grounding",
+          "type": "string"
+        },
+        "index": {
+          "description": "Select the nth match (0-based) when several elements share the name/role; name+role AND-combine on this path; returns matches count",
+          "type": "integer"
+        },
+        "mode": {
+          "description": "'instant' (default): local tiers, auto-escalates to VLM on miss. 'deliberate': VLM from first attempt. 'instant_only': no VLM.",
+          "enum": [
+            "instant",
+            "deliberate",
+            "instant_only"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "description": "Accessible name (case-insensitive substring)",
+          "type": "string"
+        },
+        "role": {
+          "description": "Control type: button, edit, checkbox, list, menu, tab, toolbar",
+          "type": "string"
+        },
+        "text": {
+          "description": "On-screen text for OCR-based location",
+          "type": "string"
+        },
+        "window": {
+          "description": "Title substring of the window to search (anchors it). Omit to use the anchor.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_find",
+    "title": "Find an element"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Click or type on an element"
+    },
+    "description": "Find an element and act on it in one call. Target window = window= (anchored) or the session anchor. Under the default background policy the window is NEVER raised and the cursor never moves: click = UIA Invoke or a posted click, type = ValuePattern / WM_SETTEXT with read-back, and the response reports {verified, focus_preserved, cursor_preserved}. Works on covered windows, Chromium/Electron pages and hidden-desktop apps. If a windowless control's own provider activates its window anyway (Chromium does on SetValue), the foreground is handed straight back to the window the human had and the response carries focus_guard. Identify the element by name|role (description needs vision and a screen-facing window). verified=false = dispatched but nothing visibly changed: ghost_see before retrying. background=true is accepted for compatibility; it is already the default behaviour.",
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "description": "Action to perform",
+          "enum": [
+            "click",
+            "type",
+            "double_click",
+            "right_click",
+            "hover"
+          ],
+          "type": "string"
+        },
+        "background": {
+          "description": "Compatibility flag: background dispatch is already the default. Real Win32 controls get posted messages; windowless (WinUI/Chromium/Electron) controls get UIA Invoke/ValuePattern; double_click/right_click/hover need a windowed control. focus_preserved in the response reports the truth.",
+          "type": "boolean"
+        },
+        "description": {
+          "description": "Natural-language description of the element; needs vision and a window facing the screen, so prefer name/role",
+          "type": "string"
+        },
+        "index": {
+          "description": "Act on the nth match (0-based) when several elements share the name/role. Honoured on every route (background, hidden desktop, CDP, foreground); use ghost_find with the same name/index first to see the matches count",
+          "type": "integer"
+        },
+        "mode": {
+          "description": "Dispatch mode: instant (default, local tiers, escalates if needed), deliberate, or instant_only (never escalates)",
+          "enum": [
+            "instant",
+            "deliberate",
+            "instant_only"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "description": "Accessible name of the target element (substring match)",
+          "type": "string"
+        },
+        "role": {
+          "description": "UI Automation role of the target element, e.g. button, edit",
+          "type": "string"
+        },
+        "text": {
+          "description": "Match the element by its visible text instead of name/role (the text to type is text_input)",
+          "type": "string"
+        },
+        "text_input": {
+          "description": "Text to type when action=type (use this to avoid param collision with text-target)",
+          "type": "string"
+        },
+        "window": {
+          "description": "Title substring of the window to act in (anchors it). Omit to use the anchor.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_act",
+    "title": "Click or type on an element"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Press keys"
+    },
+    "description": "Send a key to a window WITHOUT focusing it. Target = window= (anchored) or the session anchor. Under the default background policy the key is POSTED to the window's focused control: single keys (Enter, Tab, F5, arrows, any character) and the editing shortcuts Ctrl+C/X/V/A/Z (sent as semantic messages). Other modifier combos have no background path and error naming the alternative. For text prefer ghost_act action=type (read-back verified). Hold/release keys='down:Shift' / 'up:Shift' exist only under a foreground policy.",
+    "inputSchema": {
+      "properties": {
+        "background": {
+          "description": "Compatibility flag: background posting is already the default.",
+          "type": "boolean"
+        },
+        "keys": {
+          "description": "Key spec: 'Enter', 'a', 'Ctrl+C', 'down:Shift', 'up:Shift'",
+          "type": "string"
+        },
+        "window": {
+          "description": "Title substring of the window to send to (anchors it). Omit to use the anchor. With no anchor at all the key goes to the human's foreground window and the response says so.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keys"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_key",
+    "title": "Press keys"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Snapshot a window with element ids"
+    },
+    "description": "Structured, agent-planning view of a window's UI: every element with a stable id, name, role, rect, center, enabled flag, actionable flag, and the actions it accepts (click/type). `actionable` = interactable role AND currently enabled - so a greyed-out button reads actionable:false. Far cheaper than a screenshot to reason over; plan here, then ghost_act by name/role. Params: window? (title substring; omitted = foreground), actionable_only? (only enabled interactable elements), limit?. Use it instead of ghost_see when planning several actions against stable ids; for a quick read of a window, ghost_see is enough.",
+    "inputSchema": {
+      "properties": {
+        "actionable_only": {
+          "description": "Return only interactable elements (buttons/edits/links/...) - cuts noise for planning",
+          "type": "boolean"
+        },
+        "limit": {
+          "description": "Max elements (default 150; 0 = unlimited)",
+          "type": "integer"
+        },
+        "window": {
+          "description": "Window title substring; omitted = foreground window (faster)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_snapshot",
+    "title": "Snapshot a window with element ids"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Scroll"
+    },
+    "description": "Scroll. direction: up/down/left/right, amount = notches (default 3). Target = window= (anchored) or the session anchor: under the default background policy the wheel is POSTED to that window (pointer never moves, window never raised; works on covered and hidden-desktop windows). 'Until' mode: until_name/until_role scrolls repeatedly until that element is present, up to max_scrolls; returns found. Coord mode (x/y at the real pointer) needs a foreground policy.",
+    "inputSchema": {
+      "properties": {
+        "amount": {
+          "default": 3,
+          "description": "Wheel notches to scroll (default 3)",
+          "type": "integer"
+        },
+        "direction": {
+          "description": "Scroll direction",
+          "enum": [
+            "up",
+            "down",
+            "left",
+            "right"
+          ],
+          "type": "string"
+        },
+        "max_scrolls": {
+          "default": 20,
+          "description": "Max scroll steps in 'until' mode",
+          "type": "integer"
+        },
+        "until_name": {
+          "description": "Scroll until an element with this name is visible",
+          "type": "string"
+        },
+        "until_role": {
+          "description": "Scroll until an element with this role is visible",
+          "type": "string"
+        },
+        "window": {
+          "description": "Title substring of the window to scroll (anchors it). Omit to use the anchor.",
+          "type": "string"
+        },
+        "x": {
+          "description": "Screen x of the real pointer for coordinate mode (needs a foreground policy)",
+          "type": "integer"
+        },
+        "y": {
+          "description": "Screen y of the real pointer for coordinate mode (needs a foreground policy)",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "direction"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_scroll",
+    "title": "Scroll"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Drag"
+    },
+    "description": "Click-hold at a start point, move to an end point, release. Each endpoint may be raw coords (from_x/from_y, to_x/to_y) OR an element (from_name/from_role, to_name/to_role) resolved to its center - e.g. drag a list row onto another, or a slider handle.",
+    "inputSchema": {
+      "properties": {
+        "from_name": {
+          "description": "Start element name (instead of from_x/y)",
+          "type": "string"
+        },
+        "from_role": {
+          "description": "Start element role",
+          "type": "string"
+        },
+        "from_x": {
+          "description": "Start x in screen coordinates (or use from_name/from_role)",
+          "type": "integer"
+        },
+        "from_y": {
+          "description": "Start y in screen coordinates",
+          "type": "integer"
+        },
+        "to_name": {
+          "description": "End element name (instead of to_x/y)",
+          "type": "string"
+        },
+        "to_role": {
+          "description": "End element role",
+          "type": "string"
+        },
+        "to_x": {
+          "description": "End x in screen coordinates (or use to_name/to_role)",
+          "type": "integer"
+        },
+        "to_y": {
+          "description": "End y in screen coordinates",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_drag",
+    "title": "Drag"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Wait for a condition"
+    },
+    "description": "Unified wait - use it instead of sleeping. for=element: an element (name/role) appears or disappears in the target window; returns the moment it does. for=value: an element's VALUE equals/contains/changes (forms, async fields, 'wait until the total updates'). for=navigate: load url in a browser window WITHOUT raising it - sets the address bar over UIA, presses Enter, returns when the window title changes (response: title_before, title_after, title_changed, ms); only a foreground focus policy takes the old focus-and-type path. for=idle: screen stable. for=text: click a target then wait for text. for=event: next foreground change. for=cond: JSONLogic poll. for=ms: a plain sleep - last resort, it costs its full length every run. Target window for element|value|idle|text|navigate = window= or the session anchor.",
+    "inputSchema": {
+      "properties": {
+        "appears": {
+          "default": true,
+          "description": "for=element|text: true=wait to appear, false=wait to disappear",
+          "type": "boolean"
+        },
+        "condition": {
+          "description": "JSONLogic expression (for=cond)",
+          "type": "object"
+        },
+        "for": {
+          "description": "What to wait for (default ms)",
+          "enum": [
+            "ms",
+            "idle",
+            "element",
+            "value",
+            "text",
+            "event",
+            "cond",
+            "navigate"
+          ],
+          "type": "string"
+        },
+        "ms": {
+          "description": "Milliseconds (for=ms)",
+          "type": "integer"
+        },
+        "name": {
+          "description": "Element name (for=element|value)",
+          "type": "string"
+        },
+        "predicate": {
+          "description": "for=value: how to compare the element's value to text (default equals)",
+          "enum": [
+            "equals",
+            "contains",
+            "changes"
+          ],
+          "type": "string"
+        },
+        "role": {
+          "description": "Element role (for=element|value)",
+          "type": "string"
+        },
+        "settle_ms": {
+          "default": 250,
+          "description": "for=navigate: pause after the title change so the page can paint (0 = return immediately)",
+          "type": "integer"
+        },
+        "since_seq": {
+          "description": "for=event",
+          "type": "integer"
+        },
+        "stable_frames": {
+          "default": 3,
+          "description": "for=idle",
+          "type": "integer"
+        },
+        "text": {
+          "description": "Text to wait for (for=text) or expected value (for=value)",
+          "type": "string"
+        },
+        "timeout_ms": {
+          "default": 5000,
+          "description": "Give up after this long: an integer from 1 to 600000 (default 5000); anything else is invalid params. Running out answers ok:false with timed_out:true for every for=",
+          "maximum": 600000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "url": {
+          "description": "URL to navigate to (for=navigate)",
+          "type": "string"
+        },
+        "window": {
+          "description": "Window scope (for=idle|element|value|navigate); omit to use the anchor",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_wait",
+    "title": "Wait for a condition"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Query a window's elements"
+    },
+    "description": "Extract structured data from the screen. Strategy: UIA name-matching first, then a single batched VLM call for any fields still unmatched. Returns extracted object, unmatched list, and vlm_attempted flag. Use it to pull a few named fields' values into one object; use ghost_see to read a whole window.",
+    "inputSchema": {
+      "properties": {
+        "region": {
+          "description": "Optional [left,top,right,bottom] region for VLM screenshot crop",
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "schema": {
+          "description": "JSON Schema (properties map) or array of field names to extract",
+          "type": "object"
+        },
+        "window": {
+          "description": "Scope to window (partial title)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_query",
+    "title": "Query a window's elements"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Assert a condition"
+    },
+    "description": "Assert a predicate about screen state. Fails (error) if not satisfied. text-present/text-absent: OCR text check. element-exists: element found. value-equals/value-contains: the element's actual value (ValuePattern) equals/contains 'text' - the fill-then-verify check. Use it to turn 'did it work' into a pass or fail after acting; use ghost_wait when the condition may take time to appear.",
+    "inputSchema": {
+      "properties": {
+        "foreground": {
+          "default": true,
+          "description": "Only without a window/anchor: OCR the foreground window (true) or the whole screen",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Element name (element-exists|value-*)",
+          "type": "string"
+        },
+        "predicate": {
+          "description": "What to check: text-present/text-absent (OCR), element-exists, value-equals/value-contains (element value against text)",
+          "enum": [
+            "text-present",
+            "text-absent",
+            "element-exists",
+            "value-equals",
+            "value-contains"
+          ],
+          "type": "string"
+        },
+        "role": {
+          "description": "Element role (element-exists|value-*)",
+          "type": "string"
+        },
+        "text": {
+          "description": "Text to check (text-present/absent) or expected value (value-equals/contains)",
+          "type": "string"
+        },
+        "window": {
+          "description": "Title substring of the window to check (anchors it). Omit to use the anchor. text-present/absent then OCR THAT window by handle, never the foreground.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "predicate"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_assert",
+    "title": "Assert a condition"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Run a multi-step flow"
+    },
+    "description": "Execute a declarative step-by-step flow in one round-trip. Each step: {op, ...params}. Op is any lean verb, legacy tool name, or short name (find, click, type, press, click_at, wait...). RETRIES: a failing read-only step is retried up to max_retries; an acting step is NOT retried (its effect may have landed) unless the step sets retry:true; retry:false disables retries for a step; unknown op / missing param errors are never retried. CHAINING: a param value of \"${steps.N.path}\" is replaced with a field from step N's result before dispatch - e.g. {op:'find',name:'Save'} then {op:'ghost_click_at', x:'${steps.0.center.x}', y:'${steps.0.center.y}'}. A whole-string ref keeps its type (number stays number). SPEED: name the window once; later steps can omit window= because the anchor follows that window by handle through title changes (a stale title still resolves and the response carries title_drift). Wait with {op:'ghost_wait', for:'element'|'value'|'navigate'} rather than for=ms - a fixed sleep costs its full length on every run.",
+    "inputSchema": {
+      "properties": {
+        "json_flow": {
+          "description": "JSON-encoded steps array string",
+          "type": "string"
+        },
+        "max_retries": {
+          "default": 2,
+          "description": "Retries for a failing read-only step (default 2, max 10); acting steps retry only with retry:true",
+          "type": "integer"
+        },
+        "script": {
+          "description": "YAML or JSON string of steps array (YAML tried first)",
+          "type": "string"
+        },
+        "steps": {
+          "description": "Array of {op, ...params} steps (direct)",
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "stop_on_error": {
+          "default": true,
+          "description": "Stop at the first failed step (default true); false runs the remaining steps and reports each result",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_run",
+    "title": "Run a multi-step flow"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Take a screenshot"
+    },
+    "description": "Capture a screenshot of the window the agent is working in. Target = window= or the session anchor: that window is captured BY HANDLE (works while covered, on a hidden desktop, or via CDP for a routed browser) at max 768px JPEG q=75 (~20-100KB). Only with no anchor does it fall back to the foreground window. Pass name/role to crop to ONE element inside the target, or rect=[l,t,r,b] (great for VLM-in-the-loop checks). full=true: the whole screen at max 1280px JPEG (max_dim=0 = native-res lossless PNG). Always includes size_bytes. Use it when pixels matter (charts, canvas, images); for controls and text, ghost_see is cheaper.",
+    "inputSchema": {
+      "properties": {
+        "foreground": {
+          "description": "Only without a window/anchor: crop to the foreground window (default true)",
+          "type": "boolean"
+        },
+        "full": {
+          "description": "Full-screen capture (default false)",
+          "type": "boolean"
+        },
+        "jpeg_quality": {
+          "description": "JPEG quality 0-100 (default 75)",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_dim": {
+          "description": "Longest-edge resize (default 768; 1280 with full=true; 0 = no resize, and with full=true a lossless PNG)",
+          "type": "integer"
+        },
+        "name": {
+          "description": "Crop to the element with this accessible name",
+          "type": "string"
+        },
+        "rect": {
+          "description": "Crop to [left,top,right,bottom] region",
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "role": {
+          "description": "Crop to the element with this role",
+          "type": "string"
+        },
+        "window": {
+          "description": "Title substring of the window to capture (anchors it). Omit to use the anchor.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_screenshot",
+    "title": "Take a screenshot"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "List, launch and manage windows"
+    },
+    "description": "Window management across the user's desktop AND Ghost's hidden desktops. op=list: every window (name, pid, hwnd, focused, state, surface=user|hidden) plus the current anchor. op=focus: under the default background policy this ANCHORS the window and does NOT raise it (the anchored verbs drive it without focus); only an operator-unlocked prefer_background/foreground policy raises it. op=anchor: name= sets the anchor, clear=true clears it, no args reports it. op=state: maximize|minimize|restore|close (name+state); under the background policy these never activate the window, so the user's focus stays put (restore is how a minimized window becomes actionable). op=launch: start exe - under the background policy the app starts on a hidden desktop, never on your screen, and is anchored (see target.surface in the response).",
+    "inputSchema": {
+      "properties": {
+        "clear": {
+          "description": "op=anchor: forget the current anchor",
+          "type": "boolean"
+        },
+        "exe": {
+          "description": "Executable path or command line (op=launch)",
+          "type": "string"
+        },
+        "include_hidden": {
+          "description": "op=list: also list windows that have vanished (not visible, not minimised - state=hidden); op=state state=restore on one of them shows it again without activating it",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Window title substring (op=focus|anchor|state). Also accepted as alias for 'exe' on op=launch.",
+          "type": "string"
+        },
+        "op": {
+          "description": "Operation (default list)",
+          "enum": [
+            "list",
+            "focus",
+            "anchor",
+            "state",
+            "launch"
+          ],
+          "type": "string"
+        },
+        "state": {
+          "description": "op=state. On Linux only 'close' is available (via the window's own accessible action);          maximize/minimize/restore report Unsupported.",
+          "enum": [
+            "maximize",
+            "minimize",
+            "restore",
+            "close"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_window",
+    "title": "List, launch and manage windows"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Run shell commands"
+    },
+    "description": "Run shell commands and drive persistent shells. THE way to run builds, git, CLIs,          scripts, or open apps from a command line, and to edit files on machines with no file          tools. op=run (default): one-shot - spawn shell, run 'cmd', return {output, exit_code,          timed_out}. shell=bash (default) | sh | zsh | pwsh. op=open: start a persistent bash          whose variables/cwd/env survive across commands (returns an 'id'). op=send: run 'cmd' in          session 'id' (state persists). op=read: drain the rest of a command that hit its timeout          (busy=true). op=list: show sessions. op=kill: end a session and every program its commands started. A program a finished op=run started keeps running (until a stop). Output is merged          stdout+stderr, tail-capped at 24000 chars. Emergency-stop (ghost_stop) kills a runaway          command. To START A NEW CLAUDE CODE SESSION: op=run cmd='gnome-terminal -- claude' (or          your terminal of choice), then drive the terminal window with ghost_see / ghost_act /          ghost_key. Disabled entirely when GHOST_SHELL=off.",
+    "inputSchema": {
+      "properties": {
+        "cmd": {
+          "description": "Command text (op=run|send)",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Working directory (op=run|open)",
+          "type": "string"
+        },
+        "id": {
+          "description": "Session id (op=send|read|kill required; op=open optional custom name, else auto s1,s2,...)",
+          "type": "string"
+        },
+        "op": {
+          "description": "Operation (default run)",
+          "enum": [
+            "run",
+            "open",
+            "send",
+            "read",
+            "list",
+            "kill"
+          ],
+          "type": "string"
+        },
+        "shell": {
+          "description": "op=run shell (default bash). Persistent sessions are bash only.",
+          "enum": [
+            "bash",
+            "sh",
+            "zsh",
+            "pwsh"
+          ],
+          "type": "string"
+        },
+        "timeout_ms": {
+          "description": "Per-command timeout, default 30000, max 600000. On timeout op=run ends the shell and every program its command started; op=send leaves it running (drain via op=read). op=read: how long to wait for the pending command, default 2000; output already written is always collected, even with 0.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_shell",
+    "title": "Run shell commands"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Read or set the clipboard"
+    },
+    "description": "Clipboard access. op=get (default): read text. op=set: write text.",
+    "inputSchema": {
+      "properties": {
+        "op": {
+          "description": "get=read, set=write (default get)",
+          "enum": [
+            "get",
+            "set"
+          ],
+          "type": "string"
+        },
+        "text": {
+          "description": "Text to write (op=set)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_clipboard",
+    "title": "Read or set the clipboard"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Server statistics"
+    },
+    "description": "Grounding + cache telemetry for debugging flow speed/reliability: which tier is winning (cache/UIA/OCR/VLM), VLM escalation rate, cache hit/miss counts, UIA-mirror stats. Call when a flow is slow or a find is unreliable.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "ghost_stats",
+    "title": "Server statistics"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Lift a stop an agent raised"
+    },
+    "description": "Lift a stop raised with ghost_stop, for every Ghost process. A stop the human raised with Ctrl+Alt+G is refused: only the human can lift it, so wait for them.",
+    "inputSchema": {
+      "properties": {
+        "scope": {
+          "description": "everywhere (default): clears the stop for every Ghost process. process: only this server's own flag; a stop raised elsewhere stays.",
+          "enum": [
+            "everywhere",
+            "process"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_reset",
+    "title": "Lift a stop an agent raised"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Emergency stop"
+    },
+    "description": "Emergency stop: halt all automation and release held modifier keys.",
+    "inputSchema": {
+      "properties": {
+        "scope": {
+          "description": "everywhere (default): every Ghost process in this logon session. process: only this server (used by ghost verify).",
+          "enum": [
+            "everywhere",
+            "process"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_stop",
+    "title": "Emergency stop"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "HTTP GET"
+    },
+    "description": "HTTP GET. Returns {status, body}.",
+    "inputSchema": {
+      "properties": {
+        "headers": {
+          "description": "Extra request headers as an object of name: value strings (Host cannot be set)",
+          "type": "object"
+        },
+        "url": {
+          "description": "http(s) URL to fetch; loopback, private, link-local and reserved addresses are refused",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_http_get",
+    "title": "HTTP GET"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "HTTP POST"
+    },
+    "description": "HTTP POST. Returns {status, body}.",
+    "inputSchema": {
+      "properties": {
+        "body": {
+          "description": "Request body, sent as given",
+          "type": "string"
+        },
+        "content_type": {
+          "description": "Content-Type of the body (default application/json)",
+          "type": "string"
+        },
+        "headers": {
+          "description": "Extra request headers as an object of name: value strings (Host cannot be set)",
+          "type": "object"
+        },
+        "url": {
+          "description": "http(s) URL to post to; loopback, private, link-local and reserved addresses are refused",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_http_post",
+    "title": "HTTP POST"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Launch a browser"
+    },
+    "description": "Launch an isolated browser for background automation. Each id gets its own process, profile, and DevTools port, so concurrent ghost processes never collide. browser= chrome | comet | edge | brave (default: first installed). mode=headless (invisible, default) | windowed (a real browser window, started on a hidden desktop - never on your screen, never takes focus; use it only for sites that behave differently headless). Never launched on your own desktop: a new Chromium window takes the foreground on creation. Tabs are driven individually via ghost_tab_* without focusing the window or moving the cursor.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Which installed browser to launch (default: the first one installed)",
+          "enum": [
+            "chrome",
+            "comet",
+            "edge",
+            "brave"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "description": "Handle for later calls (default: 'default')",
+          "type": "string"
+        },
+        "mode": {
+          "description": "headless (invisible, default) or windowed (a real window on a hidden desktop, never on your screen)",
+          "enum": [
+            "headless",
+            "windowed"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_browser_launch",
+    "title": "Launch a browser"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Attach to a running browser"
+    },
+    "description": "Attach to a browser already running with --remote-debugging-port=<port> (use for the user's own logged-in browser). Ghost never closes a browser it did not start, and drives background tabs without switching the user's active tab.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Handle for later calls (default 'default')",
+          "type": "string"
+        },
+        "port": {
+          "description": "The --remote-debugging-port the running browser was started with",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "port"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_browser_attach",
+    "title": "Attach to a running browser"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Close a browser"
+    },
+    "description": "Close a browser ghost launched (attached browsers are only disconnected).",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Browser id to close (default 'default'); an attached browser is only disconnected",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_browser_close",
+    "title": "Close a browser"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "List a browser's tabs"
+    },
+    "description": "List open tabs with target ids, titles, URLs.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Browser id (default 'default')",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_browser_tabs",
+    "title": "List a browser's tabs"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "List installed browsers"
+    },
+    "description": "List Chromium-family browsers installed on this machine (chrome, comet, edge, brave).",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "ghost_browser_list_installed",
+    "title": "List installed browsers"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Open a tab"
+    },
+    "description": "Open a new background tab (never brings the tab or window to the front). Returns its id for the other ghost_tab_* tools. With an http(s) url it waits for the page to load, like ghost_tab_navigate, so the next read sees the page (loaded:true and the url it landed on; loaded:false with a note for a download or an empty reply). A page that fails to load or exceeds timeout_ms (the whole navigation) is an error, and the tab it opened is closed. wait=false answers at once, before the page loads. url must be http://, https:// or about:blank (default); file:, chrome:, data:, javascript: and the like are refused. http(s) to any host including localhost is allowed.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "timeout_ms": {
+          "description": "Load timeout when waiting, default 30000, max 600000",
+          "maximum": 600000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "url": {
+          "description": "http(s) URL or about:blank (default); other schemes are refused",
+          "type": "string"
+        },
+        "wait": {
+          "description": "Wait for the page to load (default true; about:blank never waits)",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ghost_tab_open",
+    "title": "Open a tab"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Navigate a tab"
+    },
+    "description": "Navigate a tab and wait for load. Runs in a background tab; the user's view never changes. url must be http://, https:// or about:blank; every other scheme (file:, chrome:, data:, javascript:, ftp: ...) is refused. http(s) to any host including localhost is allowed. Returns an error (naming the net:: errorText) when the page fails to load, e.g. DNS failure or refused connection.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        },
+        "timeout_ms": {
+          "description": "Load timeout, default 30000, max 600000",
+          "maximum": 600000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "url": {
+          "description": "http(s) URL or about:blank; other schemes are refused",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab",
+        "url"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_navigate",
+    "title": "Navigate a tab"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Click in a tab"
+    },
+    "description": "Click an element by CSS selector via a trusted synthetic mouse event inside the tab's renderer. ~1-2ms; no cursor movement; works in a tab that is not in front.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "selector": {
+          "description": "CSS selector of the element to click",
+          "type": "string"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        },
+        "timeout_ms": {
+          "description": "How long to wait for the element, 1 to 600000 (default 10000)",
+          "maximum": 600000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tab",
+        "selector"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_click",
+    "title": "Click in a tab"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Type in a tab"
+    },
+    "description": "Focus an element by CSS selector and type into it. Layout-independent; does not touch the user's keyboard.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "clear": {
+          "description": "Clear the field first (default true)",
+          "type": "boolean"
+        },
+        "selector": {
+          "description": "CSS selector of the field to type into",
+          "type": "string"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        },
+        "text": {
+          "description": "Text to type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab",
+        "selector",
+        "text"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_type",
+    "title": "Type in a tab"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Press a key in a tab"
+    },
+    "description": "Send a key (Enter, Tab, ArrowDown, a, ...) to the tab's focused element. modifiers: Alt/Ctrl/Meta/Shift.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "key": {
+          "description": "Key to send to the focused element: Enter, Tab, ArrowDown, a, ...",
+          "type": "string"
+        },
+        "modifiers": {
+          "description": "Modifier keys held during the press: Alt, Ctrl, Meta, Shift",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab",
+        "key"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_press",
+    "title": "Press a key in a tab"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "Read a tab's text"
+    },
+    "description": "Visible text of an element, or the whole page when selector is omitted. Prefer over screenshots for reading content.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "max_chars": {
+          "description": "Cap on returned characters (default 100000, max 2000000). When cut, the result carries truncated:true and original_length.",
+          "type": "integer"
+        },
+        "selector": {
+          "description": "CSS selector of the element to read (default: the whole page)",
+          "type": "string"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_text",
+    "title": "Read a tab's text"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Run JavaScript in a tab"
+    },
+    "description": "Evaluate a JavaScript expression in the tab and return its value (awaits promises). The serialized result is capped at max_chars; when cut, value is the cut JSON string with truncated:true and original_length.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "expression": {
+          "description": "JavaScript expression to evaluate in the page; promises are awaited",
+          "type": "string"
+        },
+        "max_chars": {
+          "description": "Cap on the serialized result in characters (default 100000, max 2000000).",
+          "type": "integer"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab",
+        "expression"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_eval",
+    "title": "Run JavaScript in a tab"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "Screenshot a tab"
+    },
+    "description": "PNG of a tab, rendered by that tab regardless of whether it is in front or focused.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "full_page": {
+          "description": "Capture the whole scrollable page, not just the viewport (default false)",
+          "type": "boolean"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_screenshot",
+    "title": "Screenshot a tab"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "Describe a tab's page"
+    },
+    "description": "Structured list of visible interactive elements with selectors and coordinates. Prefer this over screenshots for deciding what to click.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Most elements to return (default 120)",
+          "type": "integer"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_describe",
+    "title": "Describe a tab's page"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Scroll a tab"
+    },
+    "description": "Scroll a tab or a scrollable element inside it.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "dx": {
+          "description": "Horizontal scroll in pixels (default 0)",
+          "type": "number"
+        },
+        "dy": {
+          "description": "Vertical scroll in pixels, positive is down (default 0)",
+          "type": "number"
+        },
+        "selector": {
+          "description": "CSS selector of a scrollable element (default: the page)",
+          "type": "string"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_scroll",
+    "title": "Scroll a tab"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Choose a select option in a tab"
+    },
+    "description": "Choose an option in a <select>, firing the input/change events a real choice fires.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "selector": {
+          "description": "CSS selector of the <select> element",
+          "type": "string"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        },
+        "value": {
+          "description": "Value of the option to choose",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab",
+        "selector",
+        "value"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_select_option",
+    "title": "Choose a select option in a tab"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "Wait for a tab condition"
+    },
+    "description": "Wait until a CSS selector matches an element in the tab.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "selector": {
+          "description": "CSS selector to wait for",
+          "type": "string"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        },
+        "timeout_ms": {
+          "description": "How long to wait, 1 to 600000 (default 15000)",
+          "maximum": 600000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tab",
+        "selector"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_wait_for",
+    "title": "Wait for a tab condition"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Close a tab"
+    },
+    "description": "Close a tab by id.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "tab": {
+          "description": "Tab id from ghost_tab_open or ghost_browser_tabs",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_close",
+    "title": "Close a tab"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "Find an element in a tab"
+    },
+    "description": "Find a tab whose URL or title contains a substring.",
+    "inputSchema": {
+      "properties": {
+        "browser": {
+          "description": "Browser id from ghost_browser_launch or ghost_browser_attach (default 'default')",
+          "type": "string"
+        },
+        "query": {
+          "description": "Substring to look for in each tab's URL or title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "ghost_tab_find",
+    "title": "Find an element in a tab"
+  }
+]

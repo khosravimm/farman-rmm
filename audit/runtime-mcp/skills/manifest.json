@@ -1,0 +1,32 @@
+[
+  {
+    "name": "farman-native",
+    "version": "0.2.1",
+    "path": "farman-native/SKILL.md",
+    "sha256": "5da41c900e1de55ce77dc5cac4341b348a060047d8235a2ad7bf17e0c07d8260"
+  },
+  {
+    "name": "knowledge-maintenance",
+    "version": "1.0.1",
+    "path": "knowledge-maintenance/SKILL.md",
+    "sha256": "be4c5e24af1b14f9fe7bbb1a89cf2f893bdda292224738cbd8c713e5a6ba11c0"
+  },
+  {
+    "name": "ssh-connect",
+    "version": "1.0.1",
+    "path": "ssh-connect/SKILL.md",
+    "sha256": "bf26c0eec2be6bc80ed972a0b4dea0cf694fbfe0b92a97155afe4fe9ec55d938"
+  },
+  {
+    "name": "github-access",
+    "version": "1.0.0",
+    "path": "github-access/SKILL.md",
+    "sha256": "ced60f95f0eb413593afd2d51d0bfcbccec76ffeb714555df03f062fc3db9510"
+  },
+  {
+    "name": "ghost-native",
+    "version": "1.1.0",
+    "path": "ghost-native/SKILL.md",
+    "sha256": "354a97ba9720bffbfd81eb6f11f92ef2d3ab58342dd661c7a81ae1409c5992ea"
+  }
+]
