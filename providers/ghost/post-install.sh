@@ -45,41 +45,7 @@ if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
   cat > "$dropin" <<'CONF'
 [Service]
 # Run Ghost Patcher only when the Ghost version has changed.
-ExecStartPost=-/bin/bash -c '
-  persistent="/opt/farman-mcp/ghost-component"
-  ghost_active_file="$persistent/.active-version"
-  ghost_last_file="$persistent/.patcher_last_version"
-  rmmzit_active_file="$persistent/.active-rmmzit-version"
-  rmmzit_last_file="$persistent/.patcher_last_rmmzit_version"
-  ghost_active=""
-  ghost_last=""
-  rmmzit_active=""
-  rmmzit_last=""
-  if [ -f "$ghost_active_file" ]; then
-    ghost_active=$(cat "$ghost_active_file")
-    # Clean dummy marker if present
-    if [ "$ghost_active" = "dummy" ]; then
-      ghost_active=""
-    fi
-  fi
-  if [ -f "$ghost_last_file" ]; then ghost_last=$(cat "$ghost_last_file"); fi
-  if command -v rmmzit-server >/dev/null 2>&1; then
-    rmmzit_active=$(rmmzit-server --version 2>/dev/null | awk '{print $2}')
-  fi
-  if [ -f "$rmmzit_last_file" ]; then rmmzit_last=$(cat "$rmmzit_last_file"); fi
-  # Run patcher if either Ghost version or RMMZit version changed
-  if [ "$ghost_active" != "$ghost_last" ] || [ "$rmmzit_active" != "$rmmzit_last" ]; then
-    if [ -x "$persistent/post-install.sh" ]; then
-      "$persistent/post-install.sh" >>/var/log/farman-ghost-patcher.log 2>&1
-      rc=$?
-      echo "$(date +%Y-%m-%dT%H:%M:%S) Patcher exit $rc" >>/var/log/farman-ghost-patcher.log
-      if [ $rc -eq 0 ]; then
-        [ -n "$ghost_active" ] && echo "$ghost_active" > "$ghost_last_file"
-        [ -n "$rmmzit_active" ] && echo "$rmmzit_active" > "$rmmzit_last_file"
-      fi
-    fi
-  fi
-'
+ExecStartPost=-/bin/bash -c 'root="${FARMAN_ROOT:-/opt/farman-mcp}"; active_file="$root/skills/ghost-native/.active-version"; last_file="$root/skills/ghost-native/.patcher_last_version"; rmmzit_active_file="$root/.active-rmmzit-version"; rmmzit_last_file="$root/.patcher_last_rmmzit_version"; ghost_active=""; ghost_last=""; rmmzit_active=""; rmmzit_last=""; if [ -f "$active_file" ]; then ghost_active=$(cat "$active_file"); if [[ "$ghost_active" == dummy* ]]; then ghost_active=""; fi; fi; if [ -f "$last_file" ]; then ghost_last=$(cat "$last_file"); fi; if command -v rmmzit-server >/dev/null 2>&1; then rmmzit_active=$(rmmzit-server --version 2>/dev/null | awk '\''{print $2}'\''); fi; if [ -f "$rmmzit_last_file" ]; then rmmzit_last=$(cat "$rmmzit_last_file"); fi; if [ "$ghost_active" != "$ghost_last" ] || [ "$rmmzit_active" != "$rmmzit_last" ]; then if [ -x "$root/ghost-component/post-install.sh" ]; then "$root/ghost-component/post-install.sh" >>/var/log/farman-ghost-patcher.log 2>&1; rc=$?; echo "$(date +%Y-%m-%dT%H:%M:%S) Patcher exit $rc" >>/var/log/farman-ghost-patcher.log; if [ $rc -eq 0 ]; then [ -n "$ghost_active" ] && echo "$ghost_active" > "$last_file"; [ -n "$rmmzit_active" ] && echo "$rmmzit_active" > "$rmmzit_last_file"; fi; fi; fi'
 CONF
   systemctl daemon-reload >/dev/null 2>&1 || true
 fi

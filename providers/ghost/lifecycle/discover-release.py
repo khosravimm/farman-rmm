@@ -13,6 +13,7 @@ import shutil
 import tempfile
 import subprocess
 import urllib.request
+import sys
 
 URL = "https://api.github.com/repos/NORTHTEKDevs/ghost/releases/latest"
 BANK = Path(os.environ.get("GHOST_PACKAGE_BANK", "/var/lib/rmmzit/ghost-packages"))
@@ -88,9 +89,21 @@ def main() -> None:
             if diff.returncode != 0:
                 msg = "Publish verified Ghost package bank " + manifest["upstream_version"]
                 subprocess.run(["git", "-C", str(repo), "commit", "-m", msg], check=True)
-                push = subprocess.run(["git", "-C", str(repo), "push", "origin", "HEAD:ghost-package-bank"], capture_output=True, text=True)
+                # verify branch exists
+                branch_check = subprocess.run(
+                    ["git", "-C", str(repo), "rev-parse", "--verify", "ghost-package-bank"],
+                    capture_output=True, text=True
+                )
+                if branch_check.returncode != 0:
+                    print("BANK_BRANCH_MISSING ghost-package-bank")
+                    sys.exit(1)
+                push = subprocess.run(
+                    ["git", "-C", str(repo), "push", "origin", "HEAD:ghost-package-bank"],
+                    capture_output=True, text=True
+                )
                 if push.returncode != 0:
                     print("BANK_PUBLISH_FAILED", (push.stdout + push.stderr).strip()[-500:])
+                    sys.exit(1)
                 else:
                     print("BANK_PUBLISHED", manifest["upstream_version"])
             else:
