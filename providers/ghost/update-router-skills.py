@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Shared installer/updater for Ghost MCP schemas and routing version."""
 import argparse
+import os
 import json
 import re
 import shutil
@@ -85,6 +86,10 @@ def main():
             f"Ghost {a.version} through Farman native scripts. Windows: {len(win)} native tools; Linux: {len(linux)} prefixed tools. Consult the current tools.json and linux-tools.json for exact schemas. Existing routing defaults and device_id selection apply. Transport availability depends on the target installation.", text)
         (skill / "SKILL.md").write_text(text)
         subprocess.run(["bash", str(stage / "install-component.sh"), str(stage), str(a.root)], check=True)
+    marker = a.root / "skills/ghost-native/.active-version"
+    tmp_marker = marker.with_suffix(".tmp")
+    tmp_marker.write_text(a.version + "\n")
+    os.replace(tmp_marker, marker)
     print(f"Ghost {a.version}: Router and Skills updated; Windows={len(win)} Linux={len(linux)}")
 
 if __name__ == "__main__":
