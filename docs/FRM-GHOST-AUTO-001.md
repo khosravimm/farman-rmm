@@ -64,3 +64,12 @@ D01 Linux wrapper registered (10b78f5): manifest-driven pinned archive, upstream
 
 ## Owner directive — mandatory post-install integration (2026-12-23)
 The deliverable is an official versioned post-install patcher invoked automatically after Farman (RMMZit + Ghost) installation and upgrade. It must update existing Ghost skills, router and necessary integration hooks, register/update Ghost installation and package-management scripts in native RMMZit Script Library, and configure native schedules for release discovery, package synchronization, OS/architecture-aware installation, upgrade, repair and health verification. Reuse existing native interfaces; no new controller, scheduler, database or fork. Necessary integration patches are explicitly authorized by owner; preserve upstream product cores. Idempotent re-run, upgrade preservation and rollback are required. Candidate 1.1.0 build alone does not satisfy this directive. Acceptance requires actual automatic post-install execution and native registered scripts/schedules with evidence. Implementation pending.
+
+## Post-install execution TODO
+- [ ] P01 Locate canonical installer/upgrade entrypoints and native RMMZit script/schedule contracts.
+- [ ] P02 Implement idempotent post-install patcher: router, skills, schema, integration hook and rollback.
+- [ ] P03 Implement OS/architecture-aware Ghost package lifecycle, official release discovery and verified update.
+- [ ] P04 Upsert native script library entries and schedules, including newly registered devices.
+- [ ] P05 Invoke patcher automatically from install and upgrade; package through existing release engineering.
+- [ ] P06 Build and deploy candidate; verify native script IDs, schedule IDs, actual Windows/Linux installation and update/repair.
+- [ ] P07 Final acceptance and release documentation; no completion claim without execution evidence.
