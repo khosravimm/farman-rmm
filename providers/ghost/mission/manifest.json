@@ -1,0 +1,1 @@
+{"mission":"FRM-GHOST-AUTO-001","steps":[{"name":"A01-native-schedule-interface","argv":["git","grep","-n","handleScheduleAdd","--","internal/web/server.go","internal/web/library.go"]},{"name":"A01-remaining-contract"},{"name":"D01-lifecycle"},{"name":"D02-routing"},{"name":"D03-skills"},{"name":"D04-release"},{"name":"D05-deployment"},{"name":"V01-acceptance"}]}
