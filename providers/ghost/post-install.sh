@@ -55,7 +55,13 @@ ExecStartPost=-/bin/bash -c '
   ghost_last=""
   rmmzit_active=""
   rmmzit_last=""
-  if [ -f "$ghost_active_file" ]; then ghost_active=$(cat "$ghost_active_file"); fi
+  if [ -f "$ghost_active_file" ]; then
+    ghost_active=$(cat "$ghost_active_file")
+    # Clean dummy marker if present
+    if [ "$ghost_active" = "dummy" ]; then
+      ghost_active=""
+    fi
+  fi
   if [ -f "$ghost_last_file" ]; then ghost_last=$(cat "$ghost_last_file"); fi
   if command -v rmmzit-server >/dev/null 2>&1; then
     rmmzit_active=$(rmmzit-server --version 2>/dev/null | awk '{print $2}')
