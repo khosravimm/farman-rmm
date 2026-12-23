@@ -10,16 +10,18 @@ def main():
     p.add_argument("--bundle", type=Path, required=True)
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
-    manifest = (args.bundle / "lifecycle/release.json").read_text()
     linux = (args.bundle / "lifecycle/ensure-linux.sh").read_text()
     windows = (args.bundle / "lifecycle/ensure-windows.ps1").read_text()
-    # Embed the manifest and script so native jobs need no additional file server.
     import base64
+    import shlex
+    from urllib.parse import urlparse
     enc = lambda s: base64.b64encode(s.encode()).decode()
-    linux_body = "set -eu\nw=$(mktemp -d)\ntrap 'rm -rf \"$w\"' EXIT\nprintf %s " + enc(manifest) + " | base64 -d > \"$w/release.json\"\nprintf %s " + enc(linux) + " | base64 -d > \"$w/ensure.sh\"\nbash \"$w/ensure.sh\" \"$w/release.json\"\n"
-    windows_body = "$ErrorActionPreference='Stop'\n$w=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())\nNew-Item -ItemType Directory $w | Out-Null\ntry {\n"
-    for name, body in (("release.json", manifest), ("ensure.ps1", windows)):
-        windows_body += "[IO.File]::WriteAllBytes((Join-Path $w '" + name + "'),[Convert]::FromBase64String('" + enc(body) + "'))\n"
+    base = os.environ["GHOST_PACKAGE_BASE_URL"].rstrip("/")
+    if urlparse(base).scheme != "https" or not urlparse(base).hostname:
+        raise ValueError("GHOST_PACKAGE_BASE_URL must be an HTTPS URL")
+    linux_body = "set -eu\nexport GHOST_PACKAGE_BASE_URL=" + shlex.quote(base) + "\nw=$(mktemp -d)\ntrap 'rm -rf \"$w\"' EXIT\ncurl -fsSL --retry 2 \"$GHOST_PACKAGE_BASE_URL/release.json\" -o \"$w/release.json\"\nprintf %s " + enc(linux) + " | base64 -d > \"$w/ensure.sh\"\nbash \"$w/ensure.sh\" \"$w/release.json\"\n"
+    windows_body = "$ErrorActionPreference='Stop'\n$env:GHOST_PACKAGE_BASE_URL='" + base.replace("'", "''") + "'\n$w=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())\nNew-Item -ItemType Directory $w | Out-Null\ntry {\nInvoke-WebRequest -UseBasicParsing -Uri ($env:GHOST_PACKAGE_BASE_URL + '/release.json') -OutFile (Join-Path $w 'release.json')\n"
+    windows_body += "[IO.File]::WriteAllBytes((Join-Path $w 'ensure.ps1'),[Convert]::FromBase64String('" + enc(windows) + "'))\n"
     windows_body += "& (Join-Path $w 'ensure.ps1') -Manifest (Join-Path $w 'release.json')\n} finally { Remove-Item $w -Recurse -Force }\n"
     import subprocess
     db = os.environ["RMMZIT_DB"]
