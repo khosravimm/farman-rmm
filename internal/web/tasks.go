@@ -86,6 +86,12 @@ var taskKinds = map[string]taskKind{}
 // queueTask adds a task for a device and starts it if the device is online.
 // title is a translation key, titleArgs fill its %s.
 func (s *Server) queueTask(ctx context.Context, d *store.Device, by, kind, title string, titleArgs []string, args any) (*store.DeviceTask, error) {
+	return s.queueTaskWith(ctx, d, by, kind, title, titleArgs, args, "", false)
+}
+
+// queueTaskWith is queueTask with the note of an API client; wait: the task
+// waits for an administrator first (approvals.go).
+func (s *Server) queueTaskWith(ctx context.Context, d *store.Device, by, kind, title string, titleArgs []string, args any, note string, wait bool) (*store.DeviceTask, error) {
 	if taskKinds[kind] == nil {
 		return nil, fmt.Errorf("unknown task %q", kind)
 	}
@@ -93,9 +99,16 @@ func (s *Server) queueTask(ctx context.Context, d *store.Device, by, kind, title
 	if err != nil {
 		return nil, err
 	}
-	t := &store.DeviceTask{DeviceID: d.ID, Kind: kind, Title: title, TitleArgs: titleArgs, Args: raw, CreatedBy: by, ExpiresAt: s.now().Add(taskLifetime), TokenID: apiTokenID(ctx)}
+	t := &store.DeviceTask{DeviceID: d.ID, Kind: kind, Title: title, TitleArgs: titleArgs, Args: raw, CreatedBy: by, ExpiresAt: s.now().Add(taskLifetime), TokenID: apiTokenID(ctx), Note: note}
+	if wait {
+		t.Status, t.ExpiresAt = store.StatusPending, s.now().Add(approvalLife)
+	}
 	if err := s.store.AddTask(ctx, t); err != nil {
 		return nil, err
+	}
+	if wait {
+		go s.noteApproval(ctx, d, t) // #nosec G118 -- outlives the request; own timeout
+		return t, nil
 	}
 	go s.dispatchTasks(context.Background(), []int64{d.ID}) // #nosec G118 -- the task outlives the request that queued it
 	return t, nil
@@ -107,6 +120,9 @@ func (s *Server) queueTask(ctx context.Context, d *store.Device, by, kind, title
 func (s *Server) DispatchTasks(ctx context.Context) {
 	if err := s.store.ExpireTasks(ctx, false); err != nil {
 		s.log.Warn("tasks: cannot expire", "err", err)
+	}
+	if err := s.store.PurgeADPasswords(ctx); err != nil {
+		s.log.Warn("cannot delete old first passwords", "err", err)
 	}
 	s.dispatchTasks(ctx, s.hub.connectedIDs())
 }
@@ -133,6 +149,13 @@ func (s *Server) runTask(t *store.DeviceTask) {
 	s.tasks.add(t.ID, cancel)
 	defer s.tasks.remove(t.ID)
 	out, err := s.taskBody(ctx, t)
+	if errors.Is(err, errHold) {
+		if err := s.store.HoldTask(context.Background(), t.ID, approvalLife); err != nil {
+			s.log.Warn("tasks: cannot hold a task", "task", t.ID, "err", err)
+		}
+		s.dispatchTasks(context.Background(), []int64{t.DeviceID})
+		return
+	}
 	status := "done"
 	switch {
 	case errors.Is(context.Cause(ctx), errTaskCancelled):
@@ -166,6 +189,10 @@ func (s *Server) taskBody(ctx context.Context, t *store.DeviceTask) (taskOutcome
 		s.taskAudit(ctx, t, d, "task.refused", "%s on %q not run: the API token was deleted", taskText("en", t.Title, t.TitleArgs), d.Hostname)
 		return taskOutcome{}, errTokenGone
 	}
+	if t.TokenID != nil && t.ApprovedBy == "" && needsApproval(d, t.Kind, t.Args) {
+		s.taskAudit(ctx, t, d, "approval.ask", "%s on %q (task #%d) waits for an administrator", taskText("en", t.Title, t.TitleArgs), d.Hostname, t.ID)
+		return taskOutcome{}, errHold
+	}
 	return taskKinds[t.Kind](s, ctx, d, t)
 }
 
@@ -173,7 +200,7 @@ func (s *Server) taskBody(ctx context.Context, t *store.DeviceTask) (taskOutcome
 var errCreatorGone = uiErr("Not run: the user who started it can no longer manage this device.")
 
 // errTokenGone ends queued work of an API token that was deleted since.
-var errTokenGone = uiErr("Not run: the API token that started it was deleted.")
+var errTokenGone = uiErr(store.TokenGoneText)
 
 // apiTokenID is the API token of the request (nil: none, a console page).
 func apiTokenID(ctx context.Context) *int64 {
@@ -300,7 +327,7 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 		switch t.Status {
 		case "running":
 			ad.Running++
-		case "queued":
+		case "queued", store.StatusPending:
 			ad.Queued++
 		}
 	}

@@ -96,6 +96,9 @@ type Hello struct {
 	// connection (see KeepsResult): still running, or finished with their
 	// result kept (agents 0.25+).
 	Resume []string `json:"resume,omitempty"`
+	// DomainController: the computer is an Active Directory domain
+	// controller (agents 0.28+; nil: not known).
+	DomainController *bool `json:"domain_controller,omitempty"`
 }
 
 // Welcome tells the agent how often to report.
@@ -312,8 +315,14 @@ type Metrics struct {
 	NetRx float64 `json:"net_rx,omitempty"`
 	NetTx float64 `json:"net_tx,omitempty"`
 	// StoppedAuto lists automatic services that are not running; nil when
-	// not collected in this heartbeat (every 5 minutes).
-	StoppedAuto []string `json:"stopped_auto,omitempty"`
+	// not collected in this heartbeat (every 5 minutes). Empty means
+	// none and is sent (agents before 0.28 left it out, so the server kept
+	// the last service that was stopped).
+	StoppedAuto []string `json:"stopped_auto,omitzero"`
+	// StoppedServices are the automatic services that should run and do not
+	// (agents from 0.28; every 5 minutes, nil otherwise). Windows: without
+	// the services a trigger starts; Linux: the failed units.
+	StoppedServices []string `json:"stopped_services,omitzero"`
 	// Security is collected every 15 minutes; nil otherwise.
 	Security *SecurityState `json:"security,omitempty"`
 }

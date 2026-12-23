@@ -241,7 +241,7 @@ func (s *Store) SetPassword(ctx context.Context, userID int64, password string, 
 	if keepSession == "" {
 		// Set by an administrator (a lost or leaked password): the user's
 		// API tokens end too.
-		_, err = s.db.Exec(ctx, `DELETE FROM api_tokens WHERE user_id=$1`, userID)
+		err = s.deleteTokensOf(ctx, userID)
 	}
 	return err
 }
@@ -284,6 +284,12 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, displayName, role stri
 	}
 	if disabled {
 		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1`, id); err != nil {
+			return err
+		}
+	}
+	if disabled || role != RoleAdmin {
+		// FullZit connections need an active administrator behind them.
+		if _, err := tx.Exec(ctx, `DELETE FROM fullzit_connections WHERE user_id=$1`, id); err != nil {
 			return err
 		}
 	}
@@ -380,7 +386,16 @@ func (s *Store) ResetTwoFactor(ctx context.Context, userID int64) error {
 	if _, err = s.db.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1`, userID); err != nil {
 		return err
 	}
-	_, err = s.db.Exec(ctx, `DELETE FROM api_tokens WHERE user_id=$1`, userID)
+	return s.deleteTokensOf(ctx, userID)
+}
+
+// deleteTokensOf deletes the API tokens of a user and the FullZit
+// connections they approved.
+func (s *Store) deleteTokensOf(ctx context.Context, userID int64) error {
+	if _, err := s.db.Exec(ctx, `DELETE FROM fullzit_connections WHERE user_id=$1`, userID); err != nil {
+		return err
+	}
+	_, err := s.db.Exec(ctx, `DELETE FROM api_tokens WHERE user_id=$1`, userID)
 	return err
 }
 

@@ -28,6 +28,7 @@
     <a href="/docs" class="{{if eq .Nav "docs"}}on{{end}}">{{template "icon" "book"}}{{.T "Documentation"}}</a>
     {{if .User.IsAdmin}}
     <span class="navlabel">{{.T "Administration"}}</span>
+    <a href="/approvals" class="{{if eq .Nav "approvals"}}on{{end}}">{{template "icon" "check"}}{{.T "Approvals"}}{{if .Approvals}} <span class="navcount">{{.Approvals}}</span>{{end}}</a>
     <a href="/users" class="{{if eq .Nav "users"}}on{{end}}">{{template "icon" "users"}}{{.T "Users"}}</a>
     <a href="/audit" class="{{if eq .Nav "audit"}}on{{end}}">{{template "icon" "audit"}}{{.T "Audit log"}}</a>
     <a href="/settings/network" class="{{if eq .Nav "settings"}}on{{end}}">{{template "icon" "settings"}}{{.T "Settings"}}</a>
@@ -39,6 +40,7 @@
 <div class="shell">
   <header class="topbar">
     <button type="button" class="iconbtn menu" data-toggle="#side" aria-label="{{.T "Menu"}}">{{template "icon" "menu"}}</button>
+    <button type="button" class="iconbtn sidefold" data-side-toggle aria-expanded="true" aria-controls="side" aria-label="{{.T "Show only the icons of the menu"}}" title="{{.T "Show only the icons of the menu"}}">{{template "icon" "menu"}}</button>
     <div class="crumb">{{.T .Title}}</div>
     <form method="get" action="/search" class="topsearch" role="search"><input type="search" name="q" placeholder="{{.T "Search…"}} (Ctrl+K)" aria-label="{{.T "Search"}}" data-hotkey autocomplete="off"></form>
     {{template "langswitch" .}}
@@ -89,6 +91,7 @@
   <a href="/settings/security" class="{{if eq .Title "Sign-in and security"}}on{{end}}">{{template "icon" "lock"}}<span>{{.T "Sign-in and security"}}<small>{{.T "Session length, blocked addresses"}}</small></span></a>
   <a href="/settings/ldap" class="{{if eq .Title "Active Directory / LDAP"}}on{{end}}">{{template "icon" "users"}}<span>Active Directory / LDAP<small>{{.T "Sign-in with directory accounts"}}</small></span></a>
   <a href="/settings/sso" class="{{if eq .Title "Single sign-on"}}on{{end}}">{{template "icon" "key"}}<span>{{.T "Single sign-on"}}<small>OpenID Connect, SAML</small></span></a>
+  <a href="/settings/connections" class="{{if eq .Title "FullZit connections"}}on{{end}}">{{template "icon" "network"}}<span>{{.T "FullZit connections"}}<small>{{.T "The central console"}}</small></span></a>
   <a href="/settings/monitoring" class="{{if eq .Title "Monitoring and alerts"}}on{{end}}">{{template "icon" "online"}}<span>{{.T "Monitoring and alerts"}}<small>{{.T "Alert emails and channels"}}</small></span></a>
   <a href="/settings/remote" class="{{if eq .Title "Remote desktop"}}on{{end}}">{{template "icon" "screen"}}<span>{{.T "Remote desktop"}}<small>{{.T "Notice on the remote screen"}}</small></span></a>
   <a href="/settings/reports" class="{{if eq .Title "Reports"}}on{{end}}">{{template "icon" "mail"}}<span>{{.T "Reports"}}<small>{{.T "Email reports to customers"}}</small></span></a>
@@ -148,6 +151,7 @@
   {{if .D.IsWindows}}<a href="/devices/{{$id}}/events" class="{{if eq .Cur "events"}}on{{end}}">{{template "icon" "audit"}}{{.P.T "Events"}}</a>
   <a href="/devices/{{$id}}/software" class="{{if eq .Cur "software"}}on{{end}}">{{template "icon" "plus"}}{{.P.T "Programs"}}</a>
   <a href="/devices/{{$id}}/registry" class="{{if eq .Cur "registry"}}on{{end}}">{{template "icon" "key"}}{{.P.T "Registry"}}</a>
+  {{if .P.IsDC .D}}<a href="/devices/{{$id}}/ad" class="{{if eq .Cur "ad"}}on{{end}}">{{template "icon" "users"}}Active Directory</a>{{end}}
   <a href="/devices/{{$id}}/tasks" class="{{if eq .Cur "tasks"}}on{{end}}">{{template "icon" "clock"}}{{.P.T "Scheduled tasks"}}</a>{{end}}
   {{end}}
   <a href="/devices/{{$id}}/history" class="{{if eq .Cur "history"}}on{{end}}">{{template "icon" "online"}}{{.P.T "History"}}</a>

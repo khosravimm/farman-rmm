@@ -28,30 +28,34 @@ import (
 
 // Server serves the console and the agent endpoint.
 type Server struct {
-	store       *store.Store
-	pkg         packageCache
-	jobs        jobRunner
-	tasks       taskRunner
-	alerts      sync.Mutex      // one alert check at a time
-	notices     restartNotices  // restart requests last sent to agents
-	collect     collectors      // network checks and disk health in the background
-	vulns       vulnScanner     // one vulnerability scan at a time
-	monitors    monitorRunner   // one round of monitor checks at a time
-	policies    policyCache     // the policies of the background loops
-	forecast    forecasts       // disk-full forecasts of all devices
-	backups     backupRunner    // one console backup at a time
-	isoErrs     isolationErrors // isolation errors the agents report
-	started     time.Time       // when the background work started (under alerts)
-	srcFails    map[string]int  // alert checks in a row a source failed (under alerts)
-	mailRetry   alertMailRetry  // alert emails sent again after a failure
-	chanQueue   channelQueues   // alert posts waiting per channel
-	log         *slog.Logger
-	tmpl        map[string]*template.Template
-	now         func() time.Time
-	guard       *loginGuard
-	knownMu     sync.Mutex
-	knownK      []byte // key of the known-browser cookies (loaded once)
-	patchAudits struct {
+	store    *store.Store
+	pkg      packageCache
+	jobs     jobRunner
+	tasks    taskRunner
+	alerts   sync.Mutex     // one alert check at a time
+	notices  restartNotices // restart requests last sent to agents
+	collect  collectors     // network checks and disk health in the background
+	vulns    vulnScanner    // one vulnerability scan at a time
+	monitors monitorRunner  // one round of monitor checks at a time
+	checks   scriptChecks   // the script checks that run now
+	// checksAtOnce: first runs of script checks are not spread (tests).
+	checksAtOnce bool
+	connects     connects        // FullZit connections that wait for Allow or the exchange (connect.go)
+	policies     policyCache     // the policies of the background loops
+	forecast     forecasts       // disk-full forecasts of all devices
+	backups      backupRunner    // one console backup at a time
+	isoErrs      isolationErrors // isolation errors the agents report
+	started      time.Time       // when the background work started (under alerts)
+	srcFails     map[string]int  // alert checks in a row a source failed (under alerts)
+	mailRetry    alertMailRetry  // alert emails sent again after a failure
+	chanQueue    channelQueues   // alert posts waiting per channel
+	log          *slog.Logger
+	tmpl         map[string]*template.Template
+	now          func() time.Time
+	guard        *loginGuard
+	knownMu      sync.Mutex
+	knownK       []byte // key of the known-browser cookies (loaded once)
+	patchAudits  struct {
 		sync.Mutex
 		m map[int64][]time.Time // installation outcomes audited per device, last hour
 	}
@@ -395,6 +399,10 @@ func (s *Server) Handler() http.Handler {
 
 	app := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.requireUser(h)) }
 	admin := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.requireUser(s.requireAdmin(h))) }
+	mux.HandleFunc("GET /connect", s.handleConnectPage) // checks the request before the sign-in
+	admin("POST /connect", s.handleConnectAnswer)
+	admin("GET /settings/connections", s.handleConnections)
+	admin("POST /settings/connections/{cid}/end", s.handleConnectionEnd)
 	app("GET /{$}", s.handleOverview)
 	app("GET /customers", s.handleCustomers)
 	app("POST /customers", s.handleCustomerCreate)
@@ -436,6 +444,12 @@ func (s *Server) Handler() http.Handler {
 	app("GET /devices/{id}/activity", s.handleActivity)
 	app("POST /devices/{id}/activity/{tid}/cancel", s.handleTaskCancel)
 	app("POST /devices/{id}/activity/jobs/{jid}/cancel", s.handleJobRunCancel)
+	app("GET /devices/{id}/ad", s.handleAD)
+	app("POST /devices/{id}/ad", s.handleADAction)
+	admin("POST /devices/{id}/ad/switch", s.handleADSwitch)
+	app("POST /devices/{id}/ad/password/{tid}", s.handleADPassword)
+	admin("GET /approvals", s.handleApprovals)
+	admin("POST /approvals/{tid}", s.handleApproval)
 	app("GET /devices/{id}/scripts", s.handleScripts)
 	app("GET /devices/{id}/scripts/{rid}", s.handleScripts)
 	app("POST /devices/{id}/scripts", s.handleScriptRun)

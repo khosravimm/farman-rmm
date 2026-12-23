@@ -21,6 +21,9 @@ func (s *Server) RunMonitor(ctx context.Context) {
 	if err := s.MigrateCustomerPolicies(ctx); err != nil {
 		s.log.Error("cannot add the Default policies of the customers", "err", err)
 	}
+	if err := s.store.RetryScriptChecks(ctx); err != nil {
+		s.log.Warn("script checks: cannot reset the interrupted ones", "err", err)
+	}
 	s.every(ctx, "alerts", time.Minute, s.CheckAlerts)
 	s.every(ctx, "patch schedule", time.Minute, s.RunPatchSchedule)
 	s.every(ctx, "script schedules", time.Minute, s.RunSchedules)
@@ -30,6 +33,7 @@ func (s *Server) RunMonitor(ctx context.Context) {
 	s.every(ctx, "network checks", time.Minute, s.RunNetChecks)
 	s.every(ctx, "disk health", time.Minute, s.RunDiskHealth)
 	s.every(ctx, "monitors", time.Minute, s.RunMonitorChecks)
+	s.every(ctx, "script checks", time.Minute, s.RunScriptChecks)
 	s.every(ctx, "vulnerability scan", time.Minute, s.RunVulnScan)
 	s.every(ctx, "required software", requiredEvery, func(ctx context.Context) {
 		s.RunRequiredSoftware(ctx)
@@ -389,6 +393,8 @@ func (s *Server) evaluatePolicies(ctx context.Context, m MonitoringSettings) ([]
 	source("", c, ok, AlertDiskFull)
 	c, ok = s.monitorConditions(ctx, pr)
 	source("monitors", c, ok, AlertEvent, AlertProcess)
+	c, ok = s.scriptCheckConditions(ctx, pr)
+	source("script checks", c, ok, AlertScriptCheck)
 	s.noteSources(ctx, sources)
 	// Devices in a quiet maintenance window open no new alerts; their open
 	// alerts stay as they are. An isolation alerts even then.

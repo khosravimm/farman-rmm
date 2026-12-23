@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -103,6 +105,11 @@ func (s *Server) apiToken(w http.ResponseWriter, r *http.Request) (*store.User, 
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "the sign-in method of the token's account is switched off"})
 		return nil, nil, false
 	}
+	if !tokenFromHere(r, tok.SourceAddress) {
+		s.log.Warn("API: token used from another address", "token", tok.ID, "ip", ip)
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "this token works only from the address it was made for"})
+		return nil, nil, false
+	}
 	return u, tok, true
 }
 
@@ -131,6 +138,10 @@ func (s *Server) apiRoute(role string, idem bool, h apiFunc) http.HandlerFunc {
 		}
 		if (role == store.RoleAdmin && !u.IsAdmin()) || (role == store.RoleTechnician && !u.CanWrite()) {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "the token's role does not allow this"})
+			return
+		}
+		if tok.ConnectionKind == store.ConnAction && !connectCalls[r.Pattern] {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "the action token of a FullZit connection cannot do this"})
 			return
 		}
 		u.Username = u.Username + " (API token " + strconv.Quote(tok.Name) + ")"
@@ -244,7 +255,7 @@ const apiVersion = 1
 
 // apiFeatures are the optional parts of the API this version has; other
 // products (FullZit) use only what is listed here.
-var apiFeatures = []string{"devices.isolate", "devices.recent_users", "devices.seen_from", "patches.read", "scripts.output", "scripts.run_as_user", "services.control", "software.read", "tasks.idempotency", "vulns.read"}
+var apiFeatures = []string{"devices.isolate", "devices.recent_users", "devices.seen_from", "devices.stopped_services", "connect.v1", "ad.users", "tasks.approval", "patches.read", "scripts.output", "scripts.run_as_user", "services.control", "software.read", "tasks.idempotency", "vulns.read"}
 
 // apiZitInfo answers GET /api/v1/zit/info: without a token the product,
 // version and features; with a valid token also the instance ID and the
@@ -310,6 +321,9 @@ func (s *Server) APIHandler() http.Handler {
 
 	// Works without a token too (the version and features only).
 	mux.HandleFunc("GET /api/v1/zit/info", s.apiZitInfo)
+	mux.HandleFunc("GET /api/v1/connect", s.apiConnectInfo)
+	mux.HandleFunc("POST /api/v1/connect/token", s.apiConnectToken)
+	read("DELETE /api/v1/connect", s.apiConnectEnd)
 	read("GET /api/v1/me", s.apiMe)
 	read("GET /api/v1/customers", s.apiCustomers)
 	read("GET /api/v1/customers/{id}/sites", s.apiSites)
@@ -317,6 +331,7 @@ func (s *Server) APIHandler() http.Handler {
 	read("GET /api/v1/devices/{id}", s.apiDevice)
 	read("GET /api/v1/devices/{id}/patches", s.apiDevicePatches)
 	read("GET /api/v1/devices/{id}/tasks", s.apiDeviceTasks)
+	write("GET /api/v1/devices/{id}/ad/users", s.apiADUsers)
 	writeIdem("POST /api/v1/devices/{id}/tasks", s.apiTaskCreate)
 	write("PUT /api/v1/devices/{id}/fields", s.apiDeviceFields)
 	write("PUT /api/v1/devices/{id}/name", s.apiDeviceName)
@@ -369,12 +384,17 @@ type apiDeviceJSON struct {
 	BootTime     *time.Time        `json:"boot_time,omitempty"`      // the last start of the computer, as the agent reports it
 	Uptime       int64             `json:"uptime_seconds,omitempty"` // seconds since BootTime; only while online
 	CustomFields map[string]string `json:"custom_fields,omitempty"`
+	// DomainController: absent for agents before 0.28; ADEnabled: domain
+	// accounts can be managed there.
+	DomainController *bool `json:"domain_controller,omitempty"`
+	ADEnabled        bool  `json:"ad_enabled,omitempty"`
 }
 
 func (s *Server) deviceJSON(d *store.Device) apiDeviceJSON {
 	j := apiDeviceJSON{ID: d.ID, Name: d.Hostname, Hostname: d.RealHostname, CustomerID: d.CustomerID, Customer: d.Customer, SiteID: d.SiteID, Site: d.Site,
 		OS: d.OS, OSVersion: d.OSVersion, AgentVersion: d.AgentVersion, Online: s.Connected(d.ID), LastSeen: d.LastSeenAt,
-		Locked: d.Locked(), LockedBy: d.LockedBy, LockedAt: d.LockedAt, Isolated: d.Isolated, IsolatedAt: d.IsolatedAt, BootTime: d.BootTime}
+		Locked: d.Locked(), LockedBy: d.LockedBy, LockedAt: d.LockedAt, Isolated: d.Isolated, IsolatedAt: d.IsolatedAt, BootTime: d.BootTime,
+		DomainController: d.DomainController, ADEnabled: d.ADEnabled}
 	if d.RemoteIP != "" {
 		j.SeenFrom = &apiSeenFrom{Address: d.RemoteIP, FirstAt: d.RemoteIPSince, LastAt: d.LastSeenAt}
 		if d.LastSeenAt == nil { // enrolled, not connected yet
@@ -388,18 +408,25 @@ func (s *Server) deviceJSON(d *store.Device) apiDeviceJSON {
 }
 
 type apiTaskJSON struct {
-	ID         int64      `json:"id"`
-	DeviceID   int64      `json:"device_id"`
-	Kind       string     `json:"kind"`
-	Title      string     `json:"title"`
-	Status     string     `json:"status"` // queued, running, done, failed, cancelled, expired
-	Result     string     `json:"result,omitempty"`
-	CreatedBy  string     `json:"created_by"`
-	CreatedAt  time.Time  `json:"created_at"`
-	StartedAt  *time.Time `json:"started_at,omitempty"`
-	FinishedAt *time.Time `json:"finished_at,omitempty"`
-	JobID      *int64     `json:"job_id,omitempty"`
-	RunID      *int64     `json:"run_id,omitempty"` // the script run (GET /api/v1/script-runs/{id})
+	ID       int64  `json:"id"`
+	DeviceID int64  `json:"device_id"`
+	Kind     string `json:"kind"`
+	Title    string `json:"title"`
+	Status   string `json:"status"` // pending_approval, queued, running, done, failed, cancelled, expired, refused
+	Note     string `json:"note,omitempty"`
+	// ApprovalID: the task waits for an administrator, or did (it is the
+	// task's own ID).
+	ApprovalID *int64          `json:"approval_id,omitempty"`
+	ApprovedBy string          `json:"approved_by,omitempty"`
+	ApprovedAt *time.Time      `json:"approved_at,omitempty"`
+	Data       json.RawMessage `json:"data,omitempty"` // ad.user.*: the account after the change, removed_groups …
+	Result     string          `json:"result,omitempty"`
+	CreatedBy  string          `json:"created_by"`
+	CreatedAt  time.Time       `json:"created_at"`
+	StartedAt  *time.Time      `json:"started_at,omitempty"`
+	FinishedAt *time.Time      `json:"finished_at,omitempty"`
+	JobID      *int64          `json:"job_id,omitempty"`
+	RunID      *int64          `json:"run_id,omitempty"` // the script run (GET /api/v1/script-runs/{id})
 	// Services: the list of a service task with action list (never for
 	// other tasks; empty until it has ended).
 	Services []proto.Service `json:"services,omitzero"`
@@ -407,7 +434,11 @@ type apiTaskJSON struct {
 
 func taskJSON(t *store.DeviceTask) apiTaskJSON {
 	j := apiTaskJSON{ID: t.ID, DeviceID: t.DeviceID, Kind: t.Kind, Title: taskText("en", t.Title, t.TitleArgs), Status: t.Status,
-		Result: taskText("en", t.Result, t.ResultArgs), CreatedBy: t.CreatedBy, CreatedAt: t.CreatedAt, StartedAt: t.StartedAt, FinishedAt: t.FinishedAt, JobID: t.JobID, RunID: t.RunID}
+		Result: taskText("en", t.Result, t.ResultArgs), CreatedBy: t.CreatedBy, CreatedAt: t.CreatedAt, StartedAt: t.StartedAt, FinishedAt: t.FinishedAt, JobID: t.JobID, RunID: t.RunID,
+		Note: t.Note, ApprovedBy: t.ApprovedBy, ApprovedAt: t.ApprovedAt, Data: taskData(t)}
+	if t.Status == store.StatusPending || t.Status == store.StatusRefused || t.ApprovedBy != "" {
+		j.ApprovalID = &t.ID
+	}
 	if isServiceList(t) {
 		j.Services = []proto.Service{} // always present for a list task, also before it ends
 		if list := taskServices(t); list != nil {
@@ -504,7 +535,23 @@ func (s *Server) apiDevice(r *http.Request, u *store.User) (int, any, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	return http.StatusOK, map[string]any{"device": j, "inventory": d.Inventory, "recent_users": users}, nil
+	out := map[string]any{"device": j, "inventory": d.Inventory, "recent_users": users}
+	stopped, at, err := s.store.StoppedServices(r.Context(), d.ID)
+	if err != nil {
+		return 0, nil, err
+	}
+	if at != nil { // agents from 0.28; the inventory's list is up to 12 hours old
+		type service struct {
+			Name  string    `json:"name"`
+			Since time.Time `json:"since"`
+		}
+		list := []service{}
+		for _, n := range slices.Sorted(maps.Keys(stopped)) {
+			list = append(list, service{Name: n, Since: stopped[n]})
+		}
+		out["stopped_services"] = map[string]any{"checked_at": at, "services": list}
+	}
+	return http.StatusOK, out, nil
 }
 
 // apiDevicePatches is the device's last Windows Update report as the agent
@@ -557,6 +604,17 @@ type apiTaskRequest struct {
 	Reboot  bool     `json:"reboot,omitempty"`  // patch.install
 	Delay   int      `json:"delay,omitempty"`   // power: seconds
 	Message string   `json:"message,omitempty"` // power, isolate
+	Note    string   `json:"note,omitempty"`    // why, for people and the audit log
+
+	// ad.user.*: the account, or the new one (create).
+	GUID      string   `json:"guid,omitempty"`
+	SAM       string   `json:"sam_account_name,omitempty"`
+	UPN       string   `json:"upn,omitempty"`
+	GivenName string   `json:"given_name,omitempty"`
+	Surname   string   `json:"surname,omitempty"`
+	Mail      string   `json:"mail,omitempty"`
+	Groups    []string `json:"groups,omitempty"`
+	OU        string   `json:"ou,omitempty"` // create, move_ou: distinguished name
 }
 
 func (s *Server) apiTaskCreate(r *http.Request, u *store.User) (int, any, error) {
@@ -568,13 +626,45 @@ func (s *Server) apiTaskCreate(r *http.Request, u *store.User) (int, any, error)
 	if err := apiBody(r, &q); err != nil {
 		return 0, nil, err
 	}
-	kind, title, titleArgs, args, err := s.apiTaskArgs(r.Context(), d, q)
+	if t := apiTokenFrom(r.Context()); t != nil && t.ConnectionKind == store.ConnAction && !connectKinds[q.Kind] && (!t.ManageAD || !connectADKinds[q.Kind]) {
+		return 0, nil, apiErr(http.StatusForbidden, "the action token of a FullZit connection cannot queue this kind of task")
+	}
+	var kind, title string
+	var titleArgs []string
+	var args any
+	if adKinds[q.Kind] != "" {
+		kind = q.Kind
+		title, titleArgs, args, err = s.apiADTask(r.Context(), d, u.Username, q)
+	} else if q.GUID != "" || q.SAM != "" || q.UPN != "" || q.OU != "" || len(q.Groups) > 0 {
+		err = apiErr(http.StatusBadRequest, "guid, sam_account_name, upn, groups and ou belong to the kinds ad.user.*")
+	} else {
+		kind, title, titleArgs, args, err = s.apiTaskArgs(r.Context(), d, q)
+	}
 	if err != nil {
 		return 0, nil, err
 	}
-	t, err := s.queueTask(r.Context(), d, u.Username, kind, title, titleArgs, args)
+	raw, err := json.Marshal(args)
 	if err != nil {
 		return 0, nil, err
+	}
+	wait := needsApproval(d, kind, raw)
+	if tok := apiTokenFrom(r.Context()); wait && tok != nil {
+		n, err := s.store.PendingOfToken(r.Context(), tok.ID)
+		if err != nil {
+			return 0, nil, err
+		}
+		if n >= maxPending {
+			return 0, nil, apiErr(http.StatusTooManyRequests, "%d tasks of this token wait for an administrator already", n)
+		}
+	}
+	note := cleanNote(q.Note)
+	t, err := s.queueTaskWith(r.Context(), d, u.Username, kind, title, titleArgs, args, note, wait)
+	if err != nil {
+		return 0, nil, err
+	}
+	if wait {
+		s.audit(r, "approval.ask", deviceTarget(d), "%s on %q (task #%d, API) waits for an administrator; note: %s", taskText("en", title, titleArgs), d.Hostname, t.ID, orDefault(note, "-"))
+		return http.StatusAccepted, taskJSON(t), nil
 	}
 	if q.Kind == "script" && q.RunAs == proto.RunAsUser {
 		s.audit(r, "task.queue", deviceTarget(d), "%s on %q (task #%d, API): script as user %s", taskText("en", title, titleArgs), d.Hostname, t.ID, runAsWho(q.User))
@@ -695,7 +785,7 @@ func (s *Server) apiTaskArgs(ctx context.Context, d *store.Device, q apiTaskRequ
 		}
 		return "service", title, titleArgs, args, nil
 	}
-	return bad("unknown kind; use script, patch.scan, patch.install, winget, choco, power, agent.update, bitlocker.keys, isolate, release or service")
+	return bad("unknown kind; use script, patch.scan, patch.install, winget, choco, power, agent.update, bitlocker.keys, isolate, release, service or one of the kinds ad.user.*")
 }
 
 func (s *Server) apiTaskFor(r *http.Request, u *store.User) (*store.DeviceTask, *store.Device, error) {
@@ -705,6 +795,9 @@ func (s *Server) apiTaskFor(r *http.Request, u *store.User) (*store.DeviceTask, 
 	}
 	t, err := s.store.Task(r.Context(), id)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := ownWork(r.Context(), t.TokenID); err != nil {
 		return nil, nil, err
 	}
 	d, err := s.store.Device(r.Context(), t.DeviceID)
@@ -763,6 +856,13 @@ func (s *Server) apiScriptRun(r *http.Request, u *store.User) (int, any, error) 
 	}
 	run, err := s.store.ScriptRunByID(r.Context(), id)
 	if err != nil {
+		return 0, nil, err
+	}
+	by, err := s.store.ScriptRunToken(r.Context(), id)
+	if err != nil {
+		return 0, nil, err
+	}
+	if err := ownWork(r.Context(), by); err != nil {
 		return 0, nil, err
 	}
 	d, err := s.store.Device(r.Context(), run.DeviceID)
@@ -848,6 +948,9 @@ func (s *Server) apiJob(r *http.Request, u *store.User) (int, any, error) {
 	}
 	j, err := s.store.Job(r.Context(), id)
 	if err != nil {
+		return 0, nil, err
+	}
+	if err := ownWork(r.Context(), j.TokenID); err != nil {
 		return 0, nil, err
 	}
 	devs, err := s.store.JobDevices(r.Context(), id)
