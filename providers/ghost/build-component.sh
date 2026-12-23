@@ -7,7 +7,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/runtime/skills/ghost-native" "$stage/upstream"
 cp "$repo/providers/ghost/ghost_provider.py" "$repo/providers/ghost/runtime/ghost_route.py" "$stage/runtime/"
-cp "$repo/providers/ghost/"{install-component.sh,post-install.sh,register-native.py} "$stage/"
+cp "$repo/providers/ghost/"{install-component.sh,post-install.sh,register-native.py,update-router-skills.py} "$stage/"
 cp -R "$repo/providers/ghost/runtime/windows" "$stage/runtime/"
 cp -R "$repo/providers/ghost/lifecycle" "$stage/"
 cp "$repo"/skills/ghost-native/{SKILL.md,tools.json,linux-tools.json} "$stage/runtime/skills/ghost-native/"
@@ -19,7 +19,7 @@ curl -fsSL https://api.github.com/repos/NORTHTEKDevs/ghost/license?ref=v0.24.8 |
 printf '%s\n' 'Component: 1.1.0 candidate' 'Ghost upstream: 0.24.8' 'Legacy source: 176d7df6e762dfd5a42aa796c5b0ff16e1805aa0' > "$stage/COMPONENT.txt"
 bash -n "$stage/install-component.sh"
 bash -n "$stage/post-install.sh"
-python3 -m py_compile "$stage/register-native.py"
+python3 -m py_compile "$stage/register-native.py" "$stage/update-router-skills.py"
 rm -rf "$stage/__pycache__"
 bash -n "$stage/lifecycle/ensure-linux.sh"
 python3 -m py_compile "$stage/runtime/"*.py
