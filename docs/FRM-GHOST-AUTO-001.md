@@ -122,3 +122,7 @@ Rationale: `--version 0.27.0` pins the same signed upstream package currently in
 The console path "Settings → RMMZit updates" uses the existing RMMZit root helper/update mechanism and does **not** execute `packaging/install.sh`; therefore the T11 post-install Patcher hook is not invoked on that upgrade path. Impact: Ghost integration drift after a native UI upgrade until Patcher is run manually. Evidence: hook exists only in `packaging/install.sh` (e50a779); no equivalent hook in core update path (and core changes are out of scope). Owner/architect decision needed for a compliant integration point; no workaround implemented in code.
 
 T13/T14 remain open until executed on LAB-RMMZit. This environment has no direct route to LAB-RMMZit (192.168.101.179:8443 timeout); MCP Farman is available for device tasks.
+
+
+### T13 preflight correction — 2026-12-23
+Native Job 496 / Run 548, exit 0: running and on-disk /usr/bin/rmmzit-server SHA256 d92a6dd115346987eb5dbe4a9f669eef824af99426c714a90c5efae4b6dcc8ac matches branded candidate recorded in FARMAN.md. dpkg -V rmmzit-server reports checksum mismatch for the binary. Installed package metadata 0.27.0 does not establish upstream binary identity. Installer SHA256 b4c2a785dd06c2f2f78b1ea2b47f4f12c8d15a7a5ed5ecf31942da5c32c04b47 and syntax verified. T13 installation not executed: preserve branded binary and resolve installer package behavior before deployment. Native UI upgrade hook remains open. No source or runtime changes in this preflight.
