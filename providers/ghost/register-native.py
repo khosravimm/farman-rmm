@@ -21,12 +21,17 @@ def main():
     for name, body in (("release.json", manifest), ("ensure.ps1", windows)):
         windows_body += "[IO.File]::WriteAllBytes((Join-Path $w '" + name + "'),[Convert]::FromBase64String('" + enc(body) + "'))\n"
     windows_body += "& (Join-Path $w 'ensure.ps1') -Manifest (Join-Path $w 'release.json')\n} finally { Remove-Item $w -Recurse -Force }\n"
+    import subprocess
+    db = os.environ["RMMZIT_DB"]
+    def tag_id(name):
+        query = "SELECT id FROM tags WHERE name = '" + name + "' AND created_by = 'farman-postinstall'"
+        return int(subprocess.check_output(["psql", "-XAt", "-d", db, "-v", "ON_ERROR_STOP=1", "-c", query], text=True).strip())
     entries = []
     for name, shell, script, env in (
-        ("Farman Ghost Ensure Linux", "bash", linux_body, "GHOST_LINUX_TAG_ID"),
-        ("Farman Ghost Ensure Windows", "powershell", windows_body, "GHOST_WINDOWS_TAG_ID"),
+        ("Farman Ghost Ensure Linux", "bash", linux_body, "OS-Linux"),
+        ("Farman Ghost Ensure Windows", "powershell", windows_body, "OS-Windows"),
     ):
-        tag = int(os.environ[env])
+        tag = tag_id(env)
         if tag <= 0:
             raise ValueError("Existing OS tag required")
         entries.append(dict(Name=name, Shell=shell, Body=script,
