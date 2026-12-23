@@ -81,3 +81,25 @@ Native Audit Log integration is not a deliverable or acceptance gate for this mi
 
 ### Owner-approved shared Router and Skills updater (2026-12-23)
 Use one shared Ghost Router & Skills Update script for initial installation and upgrades via Post-install Patcher, and after successful Ghost version installation in the Ghost update lifecycle. No duplicate update logic or independent schedule. Discover actual MCP tools/list schemas for supported platforms, refresh router tool definitions and skills, resolve active version paths, and reload the existing MCP service when necessary. Preserve existing integration on failure. Implementation and operational validation remain pending.
+
+
+## Execution status revision 1.1.2 — 2026-12-23
+This status supersedes earlier pending-status statements, not owner scope or acceptance requirements.
+
+| ID | Status | Evidence / remaining work |
+|---|---|---|
+| T01–T02 | Implemented and executed | OS tags: run 466, Linux 10 / Windows 2; release discovery run 477 exit 0. |
+| T03–T07 | Implementation complete; final acceptance open | Linux/Windows managers, shared router/skills updater, Patcher and lifecycle invocation; source 1e007359d8184b30f24fd77f286aee6ac601e6a2. |
+| T08–T09 | Candidate built and published | Runs 502–503 exit 0; [candidate.3](https://github.com/khosravimm/farman-rmm/releases/tag/ghost-v1.1.0-candidate.3); archive SHA256 1d68567d45cc5211807a1eebe460601cdbea79c952ec6047626c5f5e6559dca4. |
+| T10 | Installed; automatic upgrade acceptance open | Run 509 exit 0; Ghost 0.24.8, Windows 54 / Linux 39 tools, native scripts registered; service active in run 510. |
+| T11 | Open | Connect existing Patcher to actual install/upgrade lifecycle. Runs 515–517 identified upstream installer and obsolete lab deployment script; run 519 found configured CI directory absent. No installer changes made. |
+| T12 | Removed by owner | No separate build/sign/release task. |
+| T13 | Open | Final deployment of T11 integration. |
+| T14 | Open | Single final integrated acceptance, including T10 automatic upgrade. |
+| T15 | Open | Final evidence and closure documentation. |
+
+### Package bank and deployment evidence
+Data-only branch [ghost-package-bank](https://github.com/khosravimm/farman-rmm/tree/ghost-package-bank), commit ef6aabb680ac8dda41fc34845b608ffaa8bef9fb, contains root manifest and versioned 0.24.8 archives. Run 508 published bank; run 509 verified both hashes and invoked existing Patcher with GHOST_PACKAGE_BASE_URL=https://raw.githubusercontent.com/khosravimm/farman-rmm/ghost-package-bank. Rollback snapshot /opt/farman-mcp/.ghost-backup.VpMheTTX. Native script IDs 1 Linux, 2 Windows, 4 Update Check observed in run 510. No Ghost script changes were required for bank publication. Future release propagation from local discovery bank to repository bank, automatic manager execution, dynamic schema capture and end-to-end upgrade are not yet demonstrated. Base URL was supplied for the Patcher invocation; persistence for future installer invocation is not established.
+
+### Remaining execution
+T11: use existing install/upgrade paths; preserve upstream cores and existing integration. README documents packaging/install.sh and native updates, but neither proves a complete Farman MCP installation path. Do not assume an upstream installer is a complete Farman installer. No new architecture or Ghost script changes authorized. T13: deploy integrated change. T14: final acceptance only, including automatic Patcher invocation and per-OS lifecycle evidence. T15: close with verified evidence. No completion claim for the mission.
