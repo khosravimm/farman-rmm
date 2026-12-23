@@ -28,3 +28,9 @@ Candidate [1.1.0-candidate.3](https://github.com/khosravimm/farman-rmm/releases/
 
 ## T11 hook update — 2026-12-23
 `packaging/install.sh` now invokes the existing Post-install Patcher automatically after install/upgrade on systems with Farman MCP, with pinned verified candidate bundle and persisted central package bank URL; no Ghost scripts or product cores changed. Operational T13 deployment and T14 acceptance remain open. See [T11 implementation](FRM-GHOST-AUTO-001.md#t11-implementation--post-install-hook-in-existing-installer-2026-12-23).
+
+## NC-01/02/03 update — 2026-12-24
+- NC-01 (network): OPNsense host-specific TCP/443 egress rules added for Lab-Kali/LAB-Knowledge-DB/LAB-Malcolm (backup + pfctl reload evidence). Post-fix runs 666-668 returned HTTP/2 200 for central bank manifest. Ghost Manager ensure flow (SHA256-verified) succeeded on devices 5/10/11 (runs 672-674, exit 0, schema 39 tools).
+- T13: re-verified only (no rerun). Runs 550/551 confirm branded SHA256 `d92a6dd1...` unchanged, services/MCP active, `GHOST_PACKAGE_BASE_URL` persisted, 4 scripts/76 schedules present.
+- NC-02: `discover-release.py` now publishes verified local bank to `ghost-package-bank` when `GHOST_PACKAGE_BANK_GIT_DIR` is configured (existing git checkout/auth). Operational auto-push not activated on LAB-RMMZit (no git auth/checkout/env configured) — requires owner-provided existing auth.
+- NC-03: `post-install.sh` now installs standard systemd drop-in `rmmzit-server.service.d/farman-ghost-postinstall.conf` (ExecStartPost best-effort) so Patcher runs after RMMZit service restarts/upgrades; takes effect after deploying updated patcher once. Real UI-upgrade verification still pending. No core/DB/architecture change.

@@ -65,6 +65,35 @@ def main():
         publish_json(target / "release.json")
         publish_json(BANK / "release.json")
     print(json.dumps(manifest, indent=2))
+    # NC-02: publish verified local bank to canonical ghost-package-bank git branch
+    # when an existing checkout/worktree and git auth are configured (no new service/secret).
+    bank_repo = os.environ.get("GHOST_PACKAGE_BANK_GIT_DIR")
+    if bank_repo:
+        repo = Path(bank_repo)
+        if (repo / ".git").exists() or (repo / ".git").is_file():
+            for name in ("release.json",):
+                shutil.copy2(BANK / name, repo / name)
+            ver_dir = repo / manifest["upstream_version"]
+            ver_dir.mkdir(exist_ok=True)
+            for art in artifacts:
+                shutil.copy2(target / art["filename"], ver_dir / art["filename"])
+            shutil.copy2(target / "release.json", ver_dir / "release.json")
+            subprocess.run(["git", "-C", str(repo), "add", "release.json", manifest["upstream_version"]], check=True)
+            diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", "--quiet"])
+            if diff.returncode != 0:
+                msg = "Publish verified Ghost package bank " + manifest["upstream_version"]
+                subprocess.run(["git", "-C", str(repo), "commit", "-m", msg], check=True)
+                push = subprocess.run(["git", "-C", str(repo), "push", "origin", "HEAD:ghost-package-bank"], capture_output=True, text=True)
+                if push.returncode != 0:
+                    print("BANK_PUBLISH_FAILED", (push.stdout + push.stderr).strip()[-500:])
+                else:
+                    print("BANK_PUBLISHED", manifest["upstream_version"])
+            else:
+                print("BANK_ALREADY_PUBLISHED", manifest["upstream_version"])
+        else:
+            print("BANK_PUBLISH_SKIPPED missing git checkout:", bank_repo)
+    else:
+        print("BANK_PUBLISH_SKIPPED GHOST_PACKAGE_BANK_GIT_DIR not configured")
     bundle = os.environ.get("GHOST_INTEGRATION_BUNDLE")
     if bundle:
         root = Path(os.environ.get("FARMAN_ROOT", "/opt/farman-mcp"))

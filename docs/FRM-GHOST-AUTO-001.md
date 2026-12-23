@@ -143,3 +143,36 @@ Corrected installer blob a7b694933adbf380e33a4c07334abc4183b14823 executed via J
 
 ### T14 audit findings — 2026-12-23
 Live Ghost Shell via Farman passed on Lab-Win11 (exit 0, 1911 ms) and lab-gitlab (exit 0, 17 ms). Job 502 / Run 554 exit 0 retrieved native lifecycle history: latest manager runs 534–545 show 9/12 successful with schema marker, 3/12 failed exit 28. Devices 5 (lab-malcolm), 10 (lab-knowledge-db), 11 (Lab-Kali); detailed runs 545/544/542 confirm repeated raw.githubusercontent.com:443 connection timeouts. Prior runs 532/531/529 also failed. Root network cause not yet established. T14 not accepted. Central bank future-version publication and native UI upgrade hook remain open. No runtime or code changes during audit.
+
+### NC-01 network fix evidence — 2026-12-24
+Scope: firewall egress only (no new service/port/controller/DB/architecture; no RMMZit/Ghost core change). Affected hosts (pre-fix, Farman jobs 616-618 / runs 581-583, exit 0): `lab-malcolm 10.77.30.30 gw 10.77.30.1 (vmx2/SEC)`, `lab-knowledge-db 10.77.20.81 gw 10.77.20.1 (vmx0/SVC)`, `Lab-Kali 10.77.10.50 gw 10.77.10.1 (vmx5/AI)`. Pre-fix: HTTPS to `https://raw.githubusercontent.com/khosravimm/farman-rmm/ghost-package-bank/release.json` failed with `curl: (28) Connection timed out after 1000x ms` on all three.
+
+OPNsense/LAB-FW (`192.168.200.10`, FreeBSD 15.1-RELEASE-p8) accessed via LAB-Win11 infra bank (`D:\AI-LAB\Connections\ssh_config` + `Keys\opnsense`). Backup before change: `/conf/backup/nc01-before-20261223T234301Z.xml` (371765 bytes). One malformed XML edit attempt was detected (rules missing from `/tmp/rules.debug`) and rolled back immediately to that backup + `filter reload`; then reapplied cleanly.
+
+Minimal host-specific rules added (TCP/443, quick, pass, log, seq 25; existing zone model preserved):
+- `NC01 LAB-Kali HTTPS egress 20261223` — `10.77.10.50/32` on `opt1/vmx5` (AI) → any:443
+- `NC01 LAB-Knowledge-DB HTTPS egress 20261223` — `10.77.20.81/32` on `opt2/vmx0` (SVC) → any:443
+- `NC01 LAB-Malcolm HTTPS egress 20261223` — `10.77.30.30/32` on `opt3/vmx2` (SEC) → any:443
+
+Reload: `configctl filter reload` = `OK`. Live `pfctl` confirmed rules present (`pass ... proto tcp from <host>/32 to any port = https ... label ... NC01 ...`).
+
+Post-fix proof (Farman jobs 701-703 / runs 666-668, all exit 0): each host returned `HTTP/2 200` and fetched `ghost-package-bank/release.json` (`schema_version 1, upstream_version 0.24.8`) from `raw.githubusercontent.com`.
+
+### NC-01 package delivery / Ghost Manager evidence on affected devices — 2026-12-24
+Using existing `ensure-linux.sh` logic (manifest fetch + SHA256 verify + install/idempotent check + schema capture), executed via Farman MCP on devices 5/10/11 (jobs 707-709, all exit 0, no timeout/truncation):
+- Run 672 / device 5 `lab-malcolm`: downloaded `ghost-linux-x86_64.tar.gz` from central bank, `sha256sum -c OK` (`04c5b3c3...`), upstream installer ran, `Ghost 0.24.8 installed`, `GHOST_SCHEMA` captured (39 tools).
+- Run 673 / device 11 `Lab-Kali`: same; SHA256 OK, installed/verified, `GHOST_SCHEMA` 39 tools.
+- Run 674 / device 10 `lab-knowledge-db`: same; SHA256 OK, installed/verified, `GHOST_SCHEMA` 39 tools.
+This confirms the NC-01 network block is cleared and the central bank + SHA256 + Ghost Manager path works on the three previously failing devices. No GitHub direct-download dependency on the device side beyond the configured central bank URL (`raw.githubusercontent.com/khosravimm/farman-rmm/ghost-package-bank`, same approved bank).
+
+### T13/T14 status reconciliation (evidence check) — 2026-12-24
+T13 was previously executed/deployed (commit `f6255ca`, Jobs 497-499 / Runs 550-551). Re-verified, not re-run: Run 550 (exit 0) shows branded binary SHA256 `d92a6dd115346987eb5dbe4a9f669eef824af99426c714a90c5efae4b6dcc8ac` unchanged, both services active, `GHOST_PACKAGE_BASE_URL=https://raw.githubusercontent.com/khosravimm/farman-rmm/ghost-package-bank` persisted, MCP active. Run 551 (exit 0) shows 4 scripts updated 2026-12-23 19:32:07 UTC, 76 enabled schedules (24/24/24/4), router/skills refreshed 23:02:06 +0330, backup `.ghost-backup.xc0gTbeW`, MCP active. No installer re-run performed.
+
+### NC-02 (automatic publish of verified new Ghost packages to ghost-package-bank) — 2026-12-24
+Code change (canonical repo): `providers/ghost/lifecycle/discover-release.py` now auto-publishes the verified local bank to the `ghost-package-bank` git branch when `GHOST_PACKAGE_BASE_URL` is the same bank and an existing git checkout is configured via `GHOST_PACKAGE_BANK_GIT_DIR` (copies verified files, commits only on diff, pushes `HEAD:ghost-package-bank`). No new service/scheduler/DB/controller; runs inside existing `Farman Ghost Update Check` scheduled script. Safety: publish is skipped with explicit log when env/checkout/auth is missing.
+Operational constraint (evidence): LAB-RMMZit has no `gh`/git auth and no bank checkout (`/opt/farman-mcp/ghost-component` is not a git repo; `/etc/rmmzit/server.env` has no git token). Therefore end-to-end auto-push cannot be demonstrated now without adding credentials (out of scope). The mechanism is implemented and ready; activation requires configuring an existing authorized git checkout + `GHOST_PACKAGE_BANK_GIT_DIR` in the existing server env.
+
+### NC-03 (post native Farman upgrade from UI / Settings → RMMZit updates) — 2026-12-24
+Root cause (confirmed): package postinst (`/var/lib/dpkg/info/rmmzit-server.postinst`) restarts service but does not invoke Farman Ghost Patcher; `packaging/install.sh` hook runs only when that installer path is used. UI upgrade path uses RMMZit updater and does not call `install.sh`.
+Implemented (standard mechanism, no core change): `providers/ghost/post-install.sh` now installs a systemd drop-in `/etc/systemd/system/rmmzit-server.service.d/farman-ghost-postinstall.conf` with `ExecStartPost=-/bin/bash -lc 'test -x /opt/farman-mcp/ghost-component/post-install.sh && /opt/farman-mcp/ghost-component/post-install.sh ...'` (best-effort). This uses standard systemd drop-in behavior and runs after service (re)start, covering native package upgrade restarts. It is created/updated by the existing Patcher (idempotent).
+Limitation: the drop-in takes effect after the updated Patcher is deployed once on the server and systemd is reloaded. It does not modify RMMZit core/binary/DB. Verification of an actual UI-triggered upgrade remains an operational acceptance step for V01/T14 (not executed here to avoid unnecessary upgrade).

@@ -36,4 +36,19 @@ if [[ "$bundle" != "$persistent" ]]; then
 else
  python3 "$persistent/register-native.py" --bundle "$persistent"
 fi
+
+# NC-03: standard systemd drop-in so the existing Patcher runs after native
+# rmmzit-server restarts/upgrades (ExecStartPost, best-effort; no core change).
+dropin_dir=/etc/systemd/system/rmmzit-server.service.d
+dropin="$dropin_dir/farman-ghost-postinstall.conf"
+if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
+ mkdir -p "$dropin_dir"
+ cat > "$dropin" <<CONF
+[Service]
+# Farman Ghost integration: refresh router/skills/native registrations after
+# RMMZit service (re)start, including post-upgrade restart. Best-effort (-).
+ExecStartPost=-/bin/bash -lc 'test -x $persistent/post-install.sh && $persistent/post-install.sh >/var/log/farman-ghost-postinstall.log 2>&1 || true'
+CONF
+ systemctl daemon-reload >/dev/null 2>&1 || true
+fi
 echo "Farman Ghost post-install completed"
