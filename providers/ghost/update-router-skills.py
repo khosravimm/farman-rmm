@@ -29,17 +29,45 @@ def read_tools(path):
         names.add(name)
     return data
 
+def discover(command):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    import asyncio
+    async def run():
+        async with stdio_client(StdioServerParameters(command=str(command))) as (reader, writer):
+            async with ClientSession(reader, writer) as session:
+                await session.initialize()
+                tools, cursor = [], None
+                while True:
+                    page = await session.list_tools(cursor=cursor)
+                    tools.extend(t.model_dump(mode="json", by_alias=True, exclude_none=True) for t in page.tools)
+                    cursor = page.nextCursor
+                    if not cursor:
+                        return tools
+    return asyncio.run(run())
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--bundle", type=Path, required=True)
     p.add_argument("--root", type=Path, default=Path("/opt/farman-mcp"))
     p.add_argument("--version", required=True)
-    p.add_argument("--windows-tools", type=Path, required=True)
-    p.add_argument("--linux-tools", type=Path, required=True)
+    p.add_argument("--windows-tools", type=Path)
+    p.add_argument("--windows-mcp", type=Path)
+    p.add_argument("--linux-tools", type=Path)
+    p.add_argument("--linux-mcp", type=Path)
     a = p.parse_args()
     if not re.fullmatch(r"\d+\.\d+\.\d+", a.version):
         raise ValueError("Invalid Ghost version")
-    win, linux = read_tools(a.windows_tools), read_tools(a.linux_tools)
+    def obtain(file, binary):
+        if bool(file) == bool(binary):
+            p.error("Supply exactly one schema file or MCP binary per platform")
+        if file:
+            return read_tools(file)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tools.json"
+            path.write_text(json.dumps(discover(binary)), encoding="utf-8")
+            return read_tools(path)
+    win, linux = obtain(a.windows_tools, a.windows_mcp), obtain(a.linux_tools, a.linux_mcp)
     with tempfile.TemporaryDirectory(prefix="ghost-router-") as tmp:
         stage = Path(tmp)
         shutil.copytree(a.bundle / "runtime", stage / "runtime")
@@ -49,7 +77,7 @@ def main():
             (skill / filename).write_text(json.dumps(tools, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
         route = stage / "runtime/ghost_route.py"
         source = route.read_text()
-        source = re.sub(r"(?<=Ghost\\\\)\d+\.\d+\.\d+(?=\\\\transport)", a.version, source)
+        source = re.sub(r"(?<=Ghost\\)\d+\.\d+\.\d+(?=\\transport)", a.version, source)
         source = re.sub(r"(?<=/opt/farman/ghost/)\d+\.\d+\.\d+(?=/ghost-mcp)", a.version, source)
         route.write_text(source)
         text = (skill / "SKILL.md").read_text()
