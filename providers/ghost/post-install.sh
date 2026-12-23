@@ -20,5 +20,20 @@ version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstr
 python3 "$bundle/update-router-skills.py" --bundle "$bundle" --root "$root" --version "$version" \
  --windows-tools "$bundle/runtime/skills/ghost-native/tools.json" \
  --linux-tools "$bundle/runtime/skills/ghost-native/linux-tools.json"
-python3 "$bundle/register-native.py" --bundle "$bundle"
+# Retain the existing integration assets for scheduled updates.
+persistent="$root/ghost-component"
+if [[ "$bundle" != "$persistent" ]]; then
+ stage=$(mktemp -d "$root/.ghost-component.XXXXXX")
+ cp -a "$bundle/." "$stage/"
+ if [[ -d "$persistent" ]]; then mv "$persistent" "$stage.previous"; fi
+ mv "$stage" "$persistent"
+ if ! python3 "$persistent/register-native.py" --bundle "$persistent"; then
+  mv "$persistent" "$stage.failed"
+  if [[ -d "$stage.previous" ]]; then mv "$stage.previous" "$persistent"; fi
+  exit 1
+ fi
+ rm -rf "$stage.previous"
+else
+ python3 "$persistent/register-native.py" --bundle "$persistent"
+fi
 echo "Farman Ghost post-install completed"
