@@ -23,6 +23,68 @@ def main():
     windows_body = "$ErrorActionPreference='Stop'\n$env:GHOST_PACKAGE_BASE_URL='" + base.replace("'", "''") + "'\n$w=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())\nNew-Item -ItemType Directory $w | Out-Null\ntry {\nInvoke-WebRequest -UseBasicParsing -Uri ($env:GHOST_PACKAGE_BASE_URL + '/release.json') -OutFile (Join-Path $w 'release.json')\n"
     windows_body += "[IO.File]::WriteAllBytes((Join-Path $w 'ensure.ps1'),[Convert]::FromBase64String('" + enc(windows) + "'))\n"
     windows_body += "& (Join-Path $w 'ensure.ps1') -Manifest (Join-Path $w 'release.json')\n} finally { Remove-Item $w -Recurse -Force }\n"
+    # Capture actual MCP schemas after the existing Manager returns successfully.
+    linux_body += """python3 - "$w/release.json" <<'GHOST_SCHEMA_PY'
+import json, os, subprocess, sys
+v=json.load(open(sys.argv[1]))["upstream_version"]
+p=subprocess.Popen([os.path.join(os.environ.get("GHOST_ROOT","/opt/farman/ghost"),v,"ghost-mcp")],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+def send(req):
+    p.stdin.write(json.dumps(req)+"\\n"); p.stdin.flush()
+    if "id" in req:
+        while True:
+            line=p.stdout.readline()
+            if not line: raise RuntimeError("Ghost closed stdout")
+            result=json.loads(line)
+            if result.get("id")==req["id"]:
+                if "error" in result: raise RuntimeError(str(result["error"]))
+                return result["result"]
+try:
+    send(dict(jsonrpc="2.0",id=1,method="initialize",params=dict(protocolVersion="2024-11-05",capabilities={},clientInfo=dict(name="farman",version="1.0"))))
+    send(dict(jsonrpc="2.0",method="notifications/initialized"))
+    tools=[]; cursor=None
+    while True:
+        page=send(dict(jsonrpc="2.0",id=2,method="tools/list",params={"cursor":cursor} if cursor else {}))
+        tools.extend(page["tools"]); cursor=page.get("nextCursor")
+        if not cursor: break
+    print("GHOST_SCHEMA:"+json.dumps(dict(version=v,tools=tools),ensure_ascii=True))
+finally:
+    p.terminate(); p.wait()
+GHOST_SCHEMA_PY
+"""
+    windows_capture = r"""
+$v=(Get-Content (Join-Path $w 'release.json') -Raw | ConvertFrom-Json).upstream_version
+$p=New-Object Diagnostics.Process
+$p.StartInfo.FileName=Join-Path 'D:\AI-LAB\Releases\Ghost' "$v\bin\ghost-mcp.exe"
+$p.StartInfo.UseShellExecute=$false
+$p.StartInfo.RedirectStandardInput=$true
+$p.StartInfo.RedirectStandardOutput=$true
+$p.StartInfo.CreateNoWindow=$true
+[void]$p.Start()
+function Send-Ghost($req) {
+ $p.StandardInput.WriteLine(($req | ConvertTo-Json -Compress -Depth 50)); $p.StandardInput.Flush()
+ if ($req.ContainsKey('id')) {
+  do {
+   $line=$p.StandardOutput.ReadLine()
+   if ($null -eq $line) { throw 'Ghost closed stdout' }
+   $reply=$line | ConvertFrom-Json
+  } until ($reply.id -eq $req.id)
+  if ($reply.error) { throw ($reply.error | ConvertTo-Json -Compress) }
+  return $reply.result
+ }
+}
+try {
+ $null=Send-Ghost @{jsonrpc='2.0';id=1;method='initialize';params=@{protocolVersion='2024-11-05';capabilities=@{};clientInfo=@{name='farman';version='1.0'}}}
+ Send-Ghost @{jsonrpc='2.0';method='notifications/initialized'}
+ $tools=@(); $cursor=$null
+ do {
+  $params=@{}; if ($cursor) { $params.cursor=$cursor }
+  $page=Send-Ghost @{jsonrpc='2.0';id=2;method='tools/list';params=$params}
+  $tools+=@($page.tools); $cursor=$page.nextCursor
+ } while ($cursor)
+ Write-Output ('GHOST_SCHEMA:'+(@{version=$v;tools=$tools}|ConvertTo-Json -Depth 50 -Compress))
+} finally { if (!$p.HasExited) { $p.Kill() }; $p.Dispose() }
+"""
+    windows_body = windows_body.replace("} finally { Remove-Item $w -Recurse -Force }", windows_capture + "\n} finally { Remove-Item $w -Recurse -Force }")
     import subprocess
     db = os.environ["RMMZIT_DB"]
     def tag_id(name):
@@ -35,7 +97,7 @@ def main():
          "SELECT id FROM devices WHERE lower(hostname)=lower('" + hostname + "')"], text=True).strip())
     def server_body(filename):
         body = (args.bundle / "lifecycle" / filename).read_text()
-        return "set -euo pipefail\nset -a\nsource /etc/rmmzit/server.env\nset +a\nprintf %s " + enc(body) + " | base64 -d | python3 -\n"
+        return "set -euo pipefail\nset -a\nsource /etc/rmmzit/server.env\nset +a\nexport GHOST_INTEGRATION_BUNDLE=" + shlex.quote(str(args.bundle.resolve())) + "\nprintf %s " + enc(body) + " | base64 -d | python3 -\n"
     entries = [
         dict(Name="Farman OS Tag Sync", Shell="bash", Body=server_body("sync-os-tags.py"),
              Timeout=1500, Days=list(range(7)), Minutes=list(range(0,1440,60)), Target={"devices":[server]}),
