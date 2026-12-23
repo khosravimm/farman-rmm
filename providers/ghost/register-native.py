@@ -54,11 +54,13 @@ def main():
         minute = e["Minute"]
         if not 0 <= minute < 1440 or not 5 <= e["Timeout"] <= 1500:
             raise ValueError("Invalid native schedule or timeout")
-        statements.append(f"""DO $ BEGIN IF EXISTS (SELECT 1 FROM scripts WHERE name={name} AND updated_by<>\'farman-postinstall\') THEN RAISE EXCEPTION \'Managed script name collision\'; END IF; END $;""")
+        statements.append(f"""DO $farman$ BEGIN IF EXISTS (SELECT 1 FROM scripts WHERE name={name} AND updated_by<>\'farman-postinstall\') THEN RAISE EXCEPTION \'Managed script name collision\'; END IF; END $farman$;""")
         statements.append(f"""INSERT INTO scripts(name,description,shell,body,timeout,updated_by,updated_at)
 VALUES ({name},'Farman managed Ghost lifecycle',{literal(e['Shell'])},{literal(e['Body'])},{e['Timeout']},'farman-postinstall',now())
 ON CONFLICT(name) DO UPDATE SET body=EXCLUDED.body,shell=EXCLUDED.shell,timeout=EXCLUDED.timeout,updated_at=now()
 WHERE scripts.updated_by='farman-postinstall';""")
+        statements.append(f"""UPDATE script_schedules x SET target={target}::jsonb,days={days},minute={minute},enabled=true
+FROM scripts s WHERE x.script_id=s.id AND s.name={name} AND x.created_by='farman-postinstall';""")
         statements.append(f"""INSERT INTO script_schedules(script_id,target,days,minute,enabled,created_by)
 SELECT s.id,{target}::jsonb,{days},{minute},true,'farman-postinstall' FROM scripts s
 WHERE s.name={name} AND s.updated_by='farman-postinstall'
