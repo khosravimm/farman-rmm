@@ -16,6 +16,9 @@ test -f "$bundle/lifecycle/ensure-linux.sh"
 test -f "$bundle/lifecycle/ensure-windows.ps1"
 python3 "$bundle/lifecycle/sync-os-tags.py"
 python3 "$bundle/register-native.py" --bundle "$bundle" --check
-bash "$bundle/install-component.sh" "$bundle" "$root"
+version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream_version"])' "$bundle/lifecycle/release.json")
+python3 "$bundle/update-router-skills.py" --bundle "$bundle" --root "$root" --version "$version" \
+ --windows-tools "$bundle/runtime/skills/ghost-native/tools.json" \
+ --linux-tools "$bundle/runtime/skills/ghost-native/linux-tools.json"
 python3 "$bundle/register-native.py" --bundle "$bundle"
 echo "Farman Ghost post-install completed"
