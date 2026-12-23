@@ -8,6 +8,7 @@ from pathlib import Path
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--bundle", type=Path, required=True)
+    p.add_argument("--check", action="store_true")
     args = p.parse_args()
     manifest = (args.bundle / "lifecycle/release.json").read_text()
     linux = (args.bundle / "lifecycle/ensure-linux.sh").read_text()
@@ -32,7 +33,37 @@ def main():
             Timeout=int(os.environ.get("GHOST_JOB_TIMEOUT", "1500")),
             Days=list(range(7)), Minute=int(os.environ.get("GHOST_SCHEDULE_MINUTE", "120")),
             Target={"tags": [tag]}))
-    print(json.dumps(entries))
+    # Registration uses the existing local PostgreSQL installation and native tables.
+    import subprocess
+    db = os.environ.get("RMMZIT_DB")
+    if not db:
+        raise RuntimeError("RMMZIT_DB must be supplied by the existing installer environment")
+    env = dict(os.environ, PGDATABASE=db)
+    def sql(statement):
+        subprocess.run(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "-"], input=statement, text=True, env=env, check=True)
+    if args.check:
+        sql("SELECT 1 FROM scripts LIMIT 0; SELECT 1 FROM script_schedules LIMIT 0;")
+        return
+    def literal(value):
+        return "'" + str(value).replace("'", "''") + "'"
+    statements = ["BEGIN;", "SET LOCAL standard_conforming_strings=on;"]
+    for e in entries:
+        name = literal(e["Name"])
+        target = literal(json.dumps(e["Target"]))
+        days = "ARRAY[" + ",".join(map(str,e["Days"])) + "]"
+        minute = e["Minute"]
+        if not 0 <= minute < 1440 or not 5 <= e["Timeout"] <= 1500:
+            raise ValueError("Invalid native schedule or timeout")
+        statements.append(f"""INSERT INTO scripts(name,description,shell,body,timeout,updated_by,updated_at)
+VALUES ({name},'Farman managed Ghost lifecycle',{literal(e['Shell'])},{literal(e['Body'])},{e['Timeout']},'farman-postinstall',now())
+ON CONFLICT(name) DO UPDATE SET body=EXCLUDED.body,shell=EXCLUDED.shell,timeout=EXCLUDED.timeout,updated_at=now()
+WHERE scripts.updated_by='farman-postinstall';""")
+        statements.append(f"""INSERT INTO script_schedules(script_id,target,days,minute,enabled,created_by)
+SELECT s.id,{target}::jsonb,{days},{minute},true,'farman-postinstall' FROM scripts s
+WHERE s.name={name} AND s.updated_by='farman-postinstall'
+AND NOT EXISTS (SELECT 1 FROM script_schedules x WHERE x.script_id=s.id AND x.target={target}::jsonb AND x.days={days} AND x.minute={minute});""")
+    statements.append("COMMIT;")
+    sql("\\n".join(statements))
 
 if __name__ == "__main__":
     main()
