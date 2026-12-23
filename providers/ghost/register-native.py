@@ -1,45 +1,14 @@
 #!/usr/bin/env python3
-"""Register Ghost lifecycle scripts through existing authenticated console routes."""
+"""Generate native library specifications for the local installer command."""
 import argparse
 import os
-import re
-import ssl
-import urllib.request
-import urllib.parse
+import json
 from pathlib import Path
-from html.parser import HTMLParser
-
-class Links(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.links = []
-    def handle_starttag(self, tag, attrs):
-        if tag == "a":
-            href = dict(attrs).get("href", "")
-            if re.fullmatch(r"/scripts/\d+", href):
-                self.links.append(href)
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--bundle", type=Path, required=True)
-    p.add_argument("--url", default=os.environ.get("RMMZIT_CONSOLE_URL"))
-    p.add_argument("--cookie-file", type=Path, default=os.environ.get("RMMZIT_SESSION_FILE"))
     args = p.parse_args()
-    if not args.url or not args.cookie_file:
-        p.error("Existing authenticated administrator session and console URL required")
-    base = args.url.rstrip("/")
-    if not base.startswith("https://"):
-        p.error("HTTPS console required")
-    cookie = args.cookie_file.read_text().strip()
-    if not cookie:
-        p.error("Empty session")
-    def request(path, fields=None):
-        data = urllib.parse.urlencode(fields, doseq=True).encode() if fields is not None else None
-        req = urllib.request.Request(base + path, data=data, headers={"Cookie": cookie, "Origin": base, "Referer": base + path})
-        with urllib.request.urlopen(req, context=ssl.create_default_context()) as res:
-            if urllib.parse.urlsplit(res.url).path == "/login":
-                raise RuntimeError("Administrator session rejected")
-            return res.read().decode(), urllib.parse.urlsplit(res.url).path
     manifest = (args.bundle / "lifecycle/release.json").read_text()
     linux = (args.bundle / "lifecycle/ensure-linux.sh").read_text()
     windows = (args.bundle / "lifecycle/ensure-windows.ps1").read_text()
@@ -51,28 +20,19 @@ def main():
     for name, body in (("release.json", manifest), ("ensure.ps1", windows)):
         windows_body += "[IO.File]::WriteAllBytes((Join-Path $w '" + name + "'),[Convert]::FromBase64String('" + enc(body) + "'))\n"
     windows_body += "& (Join-Path $w 'ensure.ps1') -Manifest (Join-Path $w 'release.json')\n} finally { Remove-Item $w -Recurse -Force }\n"
-    import html
-    for name, shell, body in (("Farman Ghost Ensure Linux", "bash", linux_body), ("Farman Ghost Ensure Windows", "powershell", windows_body)):
-        page, _ = request("/scripts")
-        links = Links()
-        links.feed(page)
-        matches = []
-        for path in set(links.links):
-            detail, _ = request(path)
-            if re.search(r'name="name"\s+value="' + re.escape(html.escape(name, quote=True)) + '"', detail):
-                matches.append(path)
-        if len(matches) > 1:
-            raise RuntimeError("Duplicate managed script")
-        path = matches[0] if matches else "/scripts/new"
-        _, saved = request(path, {"name": name, "shell": shell, "script": body, "timeout": os.environ.get("GHOST_JOB_TIMEOUT", "1500"), "description": "Farman managed Ghost lifecycle"})
-        if not re.fullmatch(r"/scripts/\d+", saved):
-            raise RuntimeError("Script registration failed: " + name)
-        detail, _ = request(saved)
-        if html.escape(body, quote=False) not in detail and html.escape(body, quote=True) not in detail:
-            # Go templates may use numeric HTML entities; compare decoded text.
-            if body not in html.unescape(detail):
-                raise RuntimeError("Saved script verification failed: " + name)
-        print(name, saved, flush=True)
+    entries = []
+    for name, shell, script, env in (
+        ("Farman Ghost Ensure Linux", "bash", linux_body, "GHOST_LINUX_TAG_ID"),
+        ("Farman Ghost Ensure Windows", "powershell", windows_body, "GHOST_WINDOWS_TAG_ID"),
+    ):
+        tag = int(os.environ[env])
+        if tag <= 0:
+            raise ValueError("Existing OS tag required")
+        entries.append(dict(Name=name, Shell=shell, Body=script,
+            Timeout=int(os.environ.get("GHOST_JOB_TIMEOUT", "1500")),
+            Days=list(range(7)), Minute=int(os.environ.get("GHOST_SCHEDULE_MINUTE", "120")),
+            Target={"tags": [tag]}))
+    print(json.dumps(entries))
 
 if __name__ == "__main__":
     main()
