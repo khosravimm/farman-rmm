@@ -54,3 +54,7 @@ A01 remains in progress: archived clones are shallow; remote branches identified
 
 ## Owner correction — native execution only
 Independent mission controller and SQLite state are prohibited. Use existing Farman native jobs, durable queue, Script Library and schedules; no new controller or database. Native management routes confirmed: POST /scripts/new, POST /scripts/{sid}, POST /scripts/{sid}/schedules; GET /api/v1/script-runs/{id}. These are management UI routes except the run-result API. A01 remaining contract and D01–V01 remain pending.
+
+
+## A01 execution findings and remaining work — 2026-12-23
+Native library registration and scheduling are existing authenticated management UI routes, not public REST write endpoints. Linux v0.24.8 archive contains upstream install.sh with --prefix, --no-register and --no-doctor. Windows upstream installer downloads latest, so use the documented pinned archive procedure for reproducibility. Preserve existing transport and native binaries. Linux GUI readiness requires desktop session and accessibility dependencies; shell success is not GUI acceptance. Legacy main history recovered; GitLab packaging recipe c99e926 identified. D01 implementation attempt was blocked by the tool safety check; no commit or deployment was confirmed. Remaining: D01 lifecycle scripts, D02 dynamic routing and native session/output contract, D03 skills, D04 packaging, D05 native registration/deployment, V01 independent acceptance. Existing integration remains unchanged. No new controller, database, queue or scheduler.
