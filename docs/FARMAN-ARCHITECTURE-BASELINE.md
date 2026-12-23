@@ -1,5 +1,5 @@
 # Farman Architecture Baseline — FAB-001
-نسخه سند: 0.1.2 | تاریخ: 2026-12-24
+نسخه سند: 0.1.3 | تاریخ: 2026-12-24
 وضعیت: مرجع حاکم بر اصلاحات، با شکاف‌های شناخت صریح؛ پذیرش عملیاتی محصول هنوز باز است.
 مالک: مالک پروژه فرمان | مسئول نگهداری: تحلیلگر/طراح
 مخزن یگانه: khosravimm/farman-rmm، شاخه main
@@ -146,10 +146,20 @@ T14 تنها Gate عملیاتی موجود: نصب/ارتقای نسخه برن
 - LAB-GitLab: checkout تاریخی /home/gitlab-runner/github-workspaces/farman-legacy در 176d7df6e762dfd5a42aa796c5b0ff16e1805aa0؛ providers/ghost/runtime/farman-controller.py و providers/ghost/install-component.sh موجودند. فقط مرجع تاریخی؛ توسعه و انتشار صرفاً canonical. خطای dubious ownership با اجرای Git تحت gitlab-runner رفع شد؛ تنظیم Git تغییر نکرد. Installer کامل MCP هنوز احراز نشده.
 - هیچ تغییر runtime یا معماری؛ GAP-02 و T14 باز.
 
+## 9.3 مطالعه کامل بدنه MCP — 2026-12-24
+FAB-R03/R05، GAP-02/GAP-06: Job 620 / Task 746 / Run 711، exit 0، 43 ms، بدون timeout/truncation؛ شش فایل 315 خط کامل خوانده شدند.
+- Controller status version 0.2.0-rc.41 (مقدار در source، نه release provenance). FastMCP stateless streamable-http، JSON response، loopback:8765، verifier و auth_settings موجود، DNS rebinding protection فعال.
+- Adapter: HTTPS localhost:8443/api/v1 با CA موجود و systemd credential؛ GET /devices، /tasks/{id}، /script-runs/{id}؛ POST /devices/{id}/tasks با kind=script، shell، script، timeout و Idempotency-Key؛ POST /tasks/{id}/cancel. HTTP timeout=15s. خطاهای POST به ساختار error/http_status/detail تبدیل می‌شوند.
+- Sequence موجود: SQLite WAL، sequence_jobs، UUID و seq، unique idem، تعارض payload رد می‌شود؛ queued→submitting→running→terminal؛ worker قدیمی‌ترین job غیرنهایی را پردازش می‌کند. حد 86400 ثانیه برای ambiguity retention در source موجود است؛ پس از آن خطا ثبت می‌شود ولی job terminal نمی‌شود. احتمال head-of-line blocking، نه رخداد عملیاتی اثبات‌شده؛ خارج از مسیر بحرانی Ghost مگر شاهد اثر.
+- reconcile_one قبل از sequence.step اجرا می‌شود؛ migration افزایشی jobs و بازیابی health/reconcile. mission_state.py در controller فراخوانی مستقیم ندارد؛ توسعه آن خارج از مسیر بحرانی.
+- Ghost از ghost_route.install با همان submit/status/result و root موجود ثبت می‌شود؛ Skills manifest با کنترل containment و SHA256 خوانده می‌شود. هیچ Controller/Adapter/DB/Scheduler جدید لازم نیست.
+- منشأ installer و release artifact هنوز باز؛ هیچ تغییر اجرایی یا آزمون T14 انجام نشده.
+
 ## 10. تاریخچه نسخه
 | نسخه | تاریخ | تغییر |
 |---|---|---|
 | 0.1.0 | 2026-12-24 | ایجاد baseline بیرونی، فهرست مسئولیت و رابط، جریان واقعی و شکاف‌های مستند؛ بدون تغییر اجرایی |
 | 0.1.1 | 2026-12-24 | ثبت شواهد زنده MCP، Registry، Job، Artifact و بررسی appliance/promote؛ بدون تغییر معماری |
 | 0.1.2 | 2026-12-24 | ثبت قرارداد اولیه Adapter، وابستگی‌ها و منشأ تاریخی Controller |
+| 0.1.3 | 2026-12-24 | مطالعه کامل بدنه شش فایل MCP و ثبت مسیر اجرا و محدودیت شناخت |
 نسخه سند مستقل از نسخه Farman و Ghost است. اصلاح شناخت/شواهد patch، توسعه قرارداد minor، تغییر مصوب معماری major؛ تاریخچه Git و این جدول حفظ شود.
