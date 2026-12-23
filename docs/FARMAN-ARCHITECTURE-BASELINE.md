@@ -1,5 +1,5 @@
 # Farman Architecture Baseline — FAB-001
-نسخه سند: 0.1.3 | تاریخ: 2026-12-24
+نسخه سند: 0.1.4 | تاریخ: 2026-12-24
 وضعیت: مرجع حاکم بر اصلاحات، با شکاف‌های شناخت صریح؛ پذیرش عملیاتی محصول هنوز باز است.
 مالک: مالک پروژه فرمان | مسئول نگهداری: تحلیلگر/طراح
 مخزن یگانه: khosravimm/farman-rmm، شاخه main
@@ -155,6 +155,12 @@ FAB-R03/R05، GAP-02/GAP-06: Job 620 / Task 746 / Run 711، exit 0، 43 ms، ب�
 - Ghost از ghost_route.install با همان submit/status/result و root موجود ثبت می‌شود؛ Skills manifest با کنترل containment و SHA256 خوانده می‌شود. هیچ Controller/Adapter/DB/Scheduler جدید لازم نیست.
 - منشأ installer و release artifact هنوز باز؛ هیچ تغییر اجرایی یا آزمون T14 انجام نشده.
 
+## 9.4 تطبیق منشأ Controller و Installer تاریخی — 2026-12-24
+- FAB-R03/GAP-02: SHA256 فایل providers/ghost/runtime/farman-controller.py در checkout تاریخی 176d7df6e762dfd5a42aa796c5b0ff16e1805aa0 دقیقاً برابر فایل عملیاتی Run 706 است: b7a6594d8fc2d807b0f64d0f248030009098e4b6314eb3d0c41e77bb9e312dda. تطابق محتوا احراز شد، نه منشأ نصب.
+- مطالعه کامل providers/ghost/install-component.sh تاریخی: نیازمند controller و venv موجود؛ backup، نصب provider/router/skills، درج hook در controller، به‌روزرسانی manifest و SHA256، py_compile، restart و is-active، rollback با trap ERR. این component installer است نه bootstrap مستقل MCP.
+- Workspaceهای بازیابی روی LAB-GitLab: farman-rmm، farman-ghost-build.o2utOs، ghost-final.ucu0p5، ghost-patcher.bWtMXR، ghost-patcher.yKMSnV، ghost-release، ghost-updater.A6tA3c. صرف وجود مسیر دلیل اعتبار artifact نیست. مخازن تاریخی فقط خواندنی.
+- GAP-02 باز؛ هیچ تغییر اجرایی یا T14 انجام نشده.
+
 ## 10. تاریخچه نسخه
 | نسخه | تاریخ | تغییر |
 |---|---|---|
@@ -162,4 +168,5 @@ FAB-R03/R05، GAP-02/GAP-06: Job 620 / Task 746 / Run 711، exit 0، 43 ms، ب�
 | 0.1.1 | 2026-12-24 | ثبت شواهد زنده MCP، Registry، Job، Artifact و بررسی appliance/promote؛ بدون تغییر معماری |
 | 0.1.2 | 2026-12-24 | ثبت قرارداد اولیه Adapter، وابستگی‌ها و منشأ تاریخی Controller |
 | 0.1.3 | 2026-12-24 | مطالعه کامل بدنه شش فایل MCP و ثبت مسیر اجرا و محدودیت شناخت |
+| 0.1.4 | 2026-12-24 | تطابق SHA256 Controller و مطالعه Installer تاریخی Ghost |
 نسخه سند مستقل از نسخه Farman و Ghost است. اصلاح شناخت/شواهد patch، توسعه قرارداد minor، تغییر مصوب معماری major؛ تاریخچه Git و این جدول حفظ شود.
