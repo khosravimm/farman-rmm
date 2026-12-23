@@ -19,24 +19,43 @@ try {
  Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/NORTHTEKDevs/ghost/releases/download/v$v/$($a.filename)" -OutFile $zip
  if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash -ne $a.sha256) { throw 'SHA256 mismatch' }
  Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $stage 'unpack')
- $files = @(Get-ChildItem (Join-Path $stage 'unpack') -Recurse -File -Filter 'ghost-mcp.exe')
- if ($files.Count -ne 1) { throw 'Expected one upstream executable' }
+ $names = @('ghost.exe','ghost-mcp.exe','ghost-http.exe')
+ $sources = @{}
  $bin = Join-Path (Join-Path $Root $v) 'bin'
- $dest = Join-Path $bin 'ghost-mcp.exe'
- if ((Test-Path -LiteralPath $dest) -and ((Get-FileHash $dest).Hash -eq (Get-FileHash $files[0].FullName).Hash)) { Write-Output "Ghost $v already installed"; return }
+ $same = $true
+ foreach ($name in $names) {
+  $files = @(Get-ChildItem (Join-Path $stage 'unpack') -Recurse -File -Filter $name)
+  if ($files.Count -ne 1) { throw "Expected one upstream $name" }
+  $sources[$name] = $files[0].FullName
+  $dest = Join-Path $bin $name
+  if (!(Test-Path -LiteralPath $dest) -or ((Get-FileHash $dest).Hash -ne (Get-FileHash $sources[$name]).Hash)) { $same = $false }
+ }
+ if ($same) { Write-Output "Ghost $v already installed"; return }
  New-Item -ItemType Directory -Path $bin -Force | Out-Null
- $backup = Join-Path $stage 'previous.exe'
- $had = Test-Path -LiteralPath $dest
- if ($had) { Copy-Item -LiteralPath $dest -Destination $backup }
+ $backup = Join-Path $stage 'backup'
+ New-Item -ItemType Directory -Path $backup | Out-Null
+ foreach ($name in $names) {
+  $dest = Join-Path $bin $name
+  if (Test-Path -LiteralPath $dest) { Copy-Item -LiteralPath $dest -Destination (Join-Path $backup $name) }
+ }
+ $changed = @()
  try {
-  Copy-Item -LiteralPath $files[0].FullName -Destination $dest -Force
-  & $dest --version
+  foreach ($name in $names) {
+   $dest = Join-Path $bin $name
+   $changed += $name
+   Copy-Item -LiteralPath $sources[$name] -Destination $dest -Force
+  }
+  & (Join-Path $bin 'ghost.exe') --version
   if ($LASTEXITCODE -ne 0) { throw 'Version check failed' }
  } catch {
-  if ($had) { Copy-Item -LiteralPath $backup -Destination $dest -Force } else { Remove-Item -LiteralPath $dest -ErrorAction SilentlyContinue }
+  foreach ($name in $changed) {
+   $dest = Join-Path $bin $name
+   $old = Join-Path $backup $name
+   if (Test-Path -LiteralPath $old) { Copy-Item -LiteralPath $old -Destination $dest -Force } else { Remove-Item -LiteralPath $dest -ErrorAction SilentlyContinue }
+  }
   throw
  }
- Write-Output "Ghost $v executable installed"
+ Write-Output "Ghost $v installed"
 } finally {
  $lock.Dispose()
  if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
