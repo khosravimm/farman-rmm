@@ -10,6 +10,7 @@ cp "$repo/providers/ghost/ghost_provider.py" "$repo/providers/ghost/runtime/ghos
 cp "$repo/providers/ghost/"{install-component.sh,post-install.sh,register-native.py} "$stage/"
 cp -R "$repo/providers/ghost/runtime/windows" "$stage/runtime/"
 cp -R "$repo/providers/ghost/lifecycle" "$stage/"
+(cd "$repo" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$stage/farman-ghost-register" ./cmd/farman-ghost-register)
 cp "$repo"/skills/ghost-native/{SKILL.md,tools.json,linux-tools.json} "$stage/runtime/skills/ghost-native/"
 base=https://github.com/NORTHTEKDevs/ghost/releases/download/v0.24.8
 for f in ghost-linux-x86_64.tar.gz ghost-windows-x64.zip; do curl -fsSL --retry 2 "$base/$f" -o "$stage/upstream/$f"; done
