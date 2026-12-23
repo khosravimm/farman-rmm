@@ -86,6 +86,7 @@ def main() -> None:
             shutil.copy2(target / "release.json", ver_dir / "release.json")
             subprocess.run(["git", "-C", str(repo), "add", "release.json", manifest["upstream_version"]], check=True)
             diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", "--quiet"])
+            push_done = 0
             if diff.returncode != 0:
                 msg = "Publish verified Ghost package bank " + manifest["upstream_version"]
                 subprocess.run(["git", "-C", str(repo), "commit", "-m", msg], check=True)
@@ -106,8 +107,34 @@ def main() -> None:
                     sys.exit(1)
                 else:
                     print("BANK_PUBLISHED", manifest["upstream_version"])
+                    push_done = 1
             else:
                 print("BANK_ALREADY_PUBLISHED", manifest["upstream_version"])
+            # Verify remote and branch, then push if not done
+            current_branch = subprocess.run([
+                "git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"],
+                capture_output=True, text=True
+            ).stdout.strip()
+            if current_branch != "ghost-package-bank":
+                print("BANK_BRANCH_MISMATCH", current_branch)
+                sys.exit(1)
+            remote_url = subprocess.run([
+                "git", "-C", str(repo), "remote", "get-url", "origin"],
+                capture_output=True, text=True
+            ).stdout.strip()
+            if not remote_url:
+                print("BANK_REMOTE_MISSING")
+                sys.exit(1)
+            if push_done == 0:
+                push = subprocess.run(
+                    ["git", "-C", str(repo), "push", "origin", "HEAD:ghost-package-bank"],
+                    capture_output=True, text=True
+                )
+                if push.returncode != 0:
+                    print("BANK_PUBLISH_FAILED", (push.stdout + push.stderr).strip()[-500:])
+                    sys.exit(1)
+                else:
+                    print("BANK_PUBLISHED", manifest["upstream_version"])
         else:
             print("BANK_PUBLISH_SKIPPED missing git checkout:", bank_repo)
     else:
