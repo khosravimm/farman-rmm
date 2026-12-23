@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "upstream_version": "0.24.8",
+  "artifacts": [
+    {
+      "os": "linux",
+      "arch": "x86_64",
+      "filename": "ghost-linux-x86_64.tar.gz",
+      "sha256": "04c5b3c369499ea476a30f16a42ebae485e38a95bc42b1b1f1bf0a74a2620359"
+    },
+    {
+      "os": "windows",
+      "arch": "x86_64",
+      "filename": "ghost-windows-x64.zip",
+      "sha256": "f2fc2ba6158d492efa9c2f1572e6a2b225c20675b49432643b61eac8732fa27d"
+    }
+  ]
+}
