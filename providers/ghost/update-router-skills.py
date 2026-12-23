@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Shared installer/updater for Ghost MCP schemas and routing version."""
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+def read_tools(path):
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if isinstance(data, dict):
+        data = data.get("tools", data)
+        if isinstance(data, dict):
+            data = data.get("result", data)
+        if isinstance(data, dict):
+            data = data.get("tools")
+    if not isinstance(data, list) or not data:
+        raise ValueError(f"No tools in {path}")
+    names = set()
+    for tool in data:
+        name = tool["name"]
+        schema = tool["inputSchema"]
+        if not isinstance(name, str) or not name or name in names or not isinstance(schema, dict):
+            raise ValueError(f"Invalid or duplicate tool in {path}")
+        if "device_id" in schema.get("properties", {}):
+            raise ValueError(f"Router parameter collision: {name}")
+        names.add(name)
+    return data
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--bundle", type=Path, required=True)
+    p.add_argument("--root", type=Path, default=Path("/opt/farman-mcp"))
+    p.add_argument("--version", required=True)
+    p.add_argument("--windows-tools", type=Path, required=True)
+    p.add_argument("--linux-tools", type=Path, required=True)
+    a = p.parse_args()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", a.version):
+        raise ValueError("Invalid Ghost version")
+    win, linux = read_tools(a.windows_tools), read_tools(a.linux_tools)
+    with tempfile.TemporaryDirectory(prefix="ghost-router-") as tmp:
+        stage = Path(tmp)
+        shutil.copytree(a.bundle / "runtime", stage / "runtime")
+        shutil.copy2(a.bundle / "install-component.sh", stage)
+        skill = stage / "runtime/skills/ghost-native"
+        for filename, tools in (("tools.json", win), ("linux-tools.json", linux)):
+            (skill / filename).write_text(json.dumps(tools, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+        route = stage / "runtime/ghost_route.py"
+        source = route.read_text()
+        source = re.sub(r"(?<=Ghost\\\\)\d+\.\d+\.\d+(?=\\\\transport)", a.version, source)
+        source = re.sub(r"(?<=/opt/farman/ghost/)\d+\.\d+\.\d+(?=/ghost-mcp)", a.version, source)
+        route.write_text(source)
+        text = (skill / "SKILL.md").read_text()
+        text = re.sub(r"(?m)^Ghost \d+\.\d+\.\d+[^\n]*", 
+            f"Ghost {a.version} through Farman native scripts. Windows: {len(win)} native tools; Linux: {len(linux)} prefixed tools. Consult the current tools.json and linux-tools.json for exact schemas. Existing routing defaults and device_id selection apply. Transport availability depends on the target installation.", text)
+        (skill / "SKILL.md").write_text(text)
+        subprocess.run(["bash", str(stage / "install-component.sh"), str(stage), str(a.root)], check=True)
+    print(f"Ghost {a.version}: Router and Skills updated; Windows={len(win)} Linux={len(linux)}")
+
+if __name__ == "__main__":
+    main()
