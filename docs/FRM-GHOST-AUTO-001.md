@@ -77,3 +77,7 @@ The deliverable is an official versioned post-install patcher invoked automatica
 
 ### Owner clarification — operational monitoring (2026-12-23)
 Native Audit Log integration is not a deliverable or acceptance gate for this mission. Preserve existing audit functionality unchanged. Use native RMMZit Script Run History and script stdout/stderr/exit codes to monitor periodic release checks, package updates, OS tag synchronization and database changes (insert/update/delete counts). No new monitoring service, database table or scheduler. P04: OS tags created (Task 500 / Run 466), native lifecycle scripts and schedules registered (Task 501 / Run 467). Remaining: periodic tag/release synchronization, automatic installer hook, deployment and final acceptance. Do not mark release discovery/activation or end-to-end installation complete until executed.
+
+
+### Owner-approved shared Router and Skills updater (2026-12-23)
+Use one shared Ghost Router & Skills Update script for initial installation and upgrades via Post-install Patcher, and after successful Ghost version installation in the Ghost update lifecycle. No duplicate update logic or independent schedule. Discover actual MCP tools/list schemas for supported platforms, refresh router tool definitions and skills, resolve active version paths, and reload the existing MCP service when necessary. Preserve existing integration on failure. Implementation and operational validation remain pending.
