@@ -113,4 +113,4 @@ T13 deployment command for the existing Farman server (native script run as root
 ```
 curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packaging/install.sh | sudo sh
 ```
-Expected evidence: `Applying Farman Ghost post-install patcher` and `Farman Ghost post-install completed` in the run output, `GHOST_PACKAGE_BASE_URL` present in `/etc/rmmzit/server.env`, native scripts 1/2/4 and schedules intact, and MCP service active. This environment has no route to LAB-RMMZit, so T13 and T14 remain open until executed on the server.
+Implementation commit `e50a779`; published installer SHA256 `b4c2a785dd06c2f2f78b1ea2b47f4f12c8d15a7a5ed5ecf31942da5c32c04b47` (verified against `raw.githubusercontent.com`). Expected evidence: `Applying Farman Ghost post-install patcher` and `Farman Ghost post-install completed` in the run output, `GHOST_PACKAGE_BASE_URL` present in `/etc/rmmzit/server.env`, native scripts 1/2/4 and schedules intact, and MCP service active. This environment has no route to LAB-RMMZit, so T13 on-server execution and T14 remain open until executed there.
