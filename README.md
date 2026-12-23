@@ -153,6 +153,12 @@ curl -fsSL https://github.com/Max-Zit/rmmzit/releases/latest/download/install.sh
 
 The script installs PostgreSQL, downloads the newest release, **verifies its signature**, creates the database and starts the service. Run it again to update. Options: `--version X`, `--db postgres://…`, `--no-auto-updates`.
 
+On a Farman server with the Ghost component installed, use Farman's installer instead. It installs or upgrades the same verified upstream server and then automatically invokes the existing versioned Ghost Post-install Patcher, persists the central package bank URL and refreshes native scripts and schedules:
+
+```
+curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packaging/install.sh | sudo sh
+```
+
 ### 4. Packages
 
 ```

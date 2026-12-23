@@ -200,3 +200,41 @@ if [ -f /var/lib/rmmzit/setup-token.txt ]; then
     echo "  Open the console, enter the setup token and create the first administrator."
 fi
 echo "  The browser warns about the certificate once; see Settings -> Certificate for a trusted one."
+
+# Farman post-install integration: invoke the existing versioned Ghost
+# Post-install Patcher automatically after a Farman (RMMZit + Ghost)
+# installation or upgrade. Upstream RMMZit binaries, the signed manifest and
+# existing Ghost scripts are untouched.
+FARMAN_GHOST_TAG=ghost-v1.1.0-candidate.3
+FARMAN_GHOST_ASSET=farman-ghost-1.1.0-candidate.tar.gz
+FARMAN_GHOST_SHA=1d68567d45cc5211807a1eebe460601cdbea79c952ec6047626c5f5e6559dca4
+FARMAN_GHOST_URL=https://github.com/khosravimm/farman-rmm/releases/download/$FARMAN_GHOST_TAG/$FARMAN_GHOST_ASSET
+FARMAN_GHOST_BASE=${GHOST_PACKAGE_BASE_URL:-https://raw.githubusercontent.com/khosravimm/farman-rmm/ghost-package-bank}
+FARMAN_ROOT=${FARMAN_ROOT:-/opt/farman-mcp}
+
+if [ -f "$FARMAN_ROOT/farman-controller.py" ] && [ -f "$FARMAN_ROOT/skills/manifest.json" ]; then
+    say "Applying Farman Ghost post-install patcher"
+    # Persist the central package bank URL for future patcher invocations.
+    ENV=/etc/rmmzit/server.env
+    tmp=$(mktemp)
+    grep -v '^GHOST_PACKAGE_BASE_URL=' "$ENV" > "$tmp" || true
+    if [ -s "$tmp" ] && [ -n "$(tail -c 1 "$tmp")" ]; then printf '\n' >> "$tmp"; fi
+    printf 'GHOST_PACKAGE_BASE_URL=%s\n' "$FARMAN_GHOST_BASE" >> "$tmp"
+    cat "$tmp" > "$ENV"
+    rm -f "$tmp"
+    export GHOST_PACKAGE_BASE_URL="$FARMAN_GHOST_BASE"
+    export FARMAN_ROOT
+    if [ -f "$FARMAN_ROOT/ghost-component/post-install.sh" ]; then
+        bash "$FARMAN_ROOT/ghost-component/post-install.sh" || die "Farman Ghost post-install patcher failed"
+    else
+        PATCH_WORK=$(mktemp -d)
+        trap 'rm -rf "$WORK" "$PATCH_WORK"' EXIT
+        curl -fsSL -o "$PATCH_WORK/$FARMAN_GHOST_ASSET" "$FARMAN_GHOST_URL" || die "download of $FARMAN_GHOST_ASSET failed"
+        echo "$FARMAN_GHOST_SHA  $PATCH_WORK/$FARMAN_GHOST_ASSET" | sha256sum -c - >/dev/null || die "the checksum of $FARMAN_GHOST_ASSET does not match"
+        mkdir "$PATCH_WORK/bundle"
+        tar -xzf "$PATCH_WORK/$FARMAN_GHOST_ASSET" -C "$PATCH_WORK/bundle" || die "extraction of $FARMAN_GHOST_ASSET failed"
+        bash "$PATCH_WORK/bundle/post-install.sh" || die "Farman Ghost post-install patcher failed"
+    fi
+else
+    echo "Farman Ghost component is not installed; post-install patcher skipped."
+fi

@@ -92,7 +92,7 @@ This status supersedes earlier pending-status statements, not owner scope or acc
 | T03–T07 | Implementation complete; final acceptance open | Linux/Windows managers, shared router/skills updater, Patcher and lifecycle invocation; source 1e007359d8184b30f24fd77f286aee6ac601e6a2. |
 | T08–T09 | Candidate built and published | Runs 502–503 exit 0; [candidate.3](https://github.com/khosravimm/farman-rmm/releases/tag/ghost-v1.1.0-candidate.3); archive SHA256 1d68567d45cc5211807a1eebe460601cdbea79c952ec6047626c5f5e6559dca4. |
 | T10 | Installed; automatic upgrade acceptance open | Run 509 exit 0; Ghost 0.24.8, Windows 54 / Linux 39 tools, native scripts registered; service active in run 510. |
-| T11 | Open | Connect existing Patcher to actual install/upgrade lifecycle. Runs 515–517 identified upstream installer and obsolete lab deployment script; run 519 found configured CI directory absent. No installer changes made. |
+| T11 | Implementation complete; deployment verification open | `packaging/install.sh` now invokes the existing Post-install Patcher automatically after install/upgrade, uses pinned official bundle `1d68567d45cc5211807a1eebe460601cdbea79c952ec6047626c5f5e6559dca4` and persists `GHOST_PACKAGE_BASE_URL` in `/etc/rmmzit/server.env`. No Ghost script or core changed. Actual server run pending T13. |
 | T12 | Removed by owner | No separate build/sign/release task. |
 | T13 | Open | Final deployment of T11 integration. |
 | T14 | Open | Single final integrated acceptance, including T10 automatic upgrade. |
@@ -103,3 +103,14 @@ Data-only branch [ghost-package-bank](https://github.com/khosravimm/farman-rmm/t
 
 ### Remaining execution
 T11: use existing install/upgrade paths; preserve upstream cores and existing integration. README documents packaging/install.sh and native updates, but neither proves a complete Farman MCP installation path. Do not assume an upstream installer is a complete Farman installer. No new architecture or Ghost script changes authorized. T13: deploy integrated change. T14: final acceptance only, including automatic Patcher invocation and per-OS lifecycle evidence. T15: close with verified evidence. No completion claim for the mission.
+
+### T11 implementation — post-install hook in existing installer (2026-12-23)
+`packaging/install.sh` installs or upgrades the verified signed upstream RMMZit release exactly as before, then automatically invokes the existing `post-install.sh` when `/opt/farman-mcp/farman-controller.py` and `skills/manifest.json` show an existing Farman MCP component. The hook persists `GHOST_PACKAGE_BASE_URL` in `/etc/rmmzit/server.env` (default: canonical `ghost-package-bank`), reuses `/opt/farman-mcp/ghost-component/post-install.sh` when present, otherwise downloads pinned official bundle `ghost-v1.1.0-candidate.3` / `farman-ghost-1.1.0-candidate.tar.gz` with SHA256 `1d68567d45cc5211807a1eebe460601cdbea79c952ec6047626c5f5e6559dca4` and verifies it before invocation. A plain RMMZit installation without Farman MCP remains unaffected. No existing Ghost script, Go core, upstream binary, signed manifest, controller, scheduler, database or service was changed or added.
+
+Isolated verification: `sh -n packaging/install.sh` passed; hook tests with a stubbed component confirmed automatic patcher invocation, idempotent `server.env` persistence, skip behavior without Farman MCP, and pinned archive download/checksum/extraction. These are code checks, not operational acceptance.
+
+T13 deployment command for the existing Farman server (native script run as root):
+```
+curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packaging/install.sh | sudo sh
+```
+Expected evidence: `Applying Farman Ghost post-install patcher` and `Farman Ghost post-install completed` in the run output, `GHOST_PACKAGE_BASE_URL` present in `/etc/rmmzit/server.env`, native scripts 1/2/4 and schedules intact, and MCP service active. This environment has no route to LAB-RMMZit, so T13 and T14 remain open until executed on the server.
