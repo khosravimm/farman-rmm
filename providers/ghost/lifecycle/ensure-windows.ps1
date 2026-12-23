@@ -16,7 +16,8 @@ $stage = Join-Path $Root ('.stage-' + [guid]::NewGuid())
 try {
  New-Item -ItemType Directory -Path $stage | Out-Null
  $zip = Join-Path $stage $a.filename
- Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/NORTHTEKDevs/ghost/releases/download/v$v/$($a.filename)" -OutFile $zip
+ if ([string]::IsNullOrWhiteSpace($env:GHOST_PACKAGE_BASE_URL)) { throw "Central package bank URL required" }
+ Invoke-WebRequest -UseBasicParsing -Uri "$($env:GHOST_PACKAGE_BASE_URL.TrimEnd('/'))/$v/$($a.filename)" -OutFile $zip
  if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash -ne $a.sha256) { throw 'SHA256 mismatch' }
  Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $stage 'unpack')
  $names = @('ghost.exe','ghost-mcp.exe','ghost-http.exe')
