@@ -73,3 +73,7 @@ The deliverable is an official versioned post-install patcher invoked automatica
 - [ ] P05 Invoke patcher automatically from install and upgrade; package through existing release engineering.
 - [ ] P06 Build and deploy candidate; verify native script IDs, schedule IDs, actual Windows/Linux installation and update/repair.
 - [ ] P07 Final acceptance and release documentation; no completion claim without execution evidence.
+
+
+### Owner clarification — operational monitoring (2026-12-23)
+Native Audit Log integration is not a deliverable or acceptance gate for this mission. Preserve existing audit functionality unchanged. Use native RMMZit Script Run History and script stdout/stderr/exit codes to monitor periodic release checks, package updates, OS tag synchronization and database changes (insert/update/delete counts). No new monitoring service, database table or scheduler. P04: OS tags created (Task 500 / Run 466), native lifecycle scripts and schedules registered (Task 501 / Run 467). Remaining: periodic tag/release synchronization, automatic installer hook, deployment and final acceptance. Do not mark release discovery/activation or end-to-end installation complete until executed.
