@@ -26,7 +26,20 @@ def main():
     def tag_id(name):
         query = "SELECT id FROM tags WHERE name = '" + name + "' AND created_by = 'farman-postinstall'"
         return int(subprocess.check_output(["psql", "-XAt", "-d", db, "-v", "ON_ERROR_STOP=1", "-c", query], text=True).strip())
-    entries = []
+    import socket
+    hostname = socket.gethostname().replace("'", "''")
+    server = int(os.environ.get("FARMAN_SERVER_DEVICE_ID") or subprocess.check_output(
+        ["psql", "-XAt", "-d", db, "-v", "ON_ERROR_STOP=1", "-c",
+         "SELECT id FROM devices WHERE lower(hostname)=lower('" + hostname + "')"], text=True).strip())
+    def server_body(filename):
+        body = (args.bundle / "lifecycle" / filename).read_text()
+        return "set -euo pipefail\nset -a\nsource /etc/rmmzit/server.env\nset +a\nprintf %s " + enc(body) + " | base64 -d | python3 -\n"
+    entries = [
+        dict(Name="Farman OS Tag Sync", Shell="bash", Body=server_body("sync-os-tags.py"),
+             Timeout=1500, Days=list(range(7)), Minutes=list(range(0,1440,60)), Target={"devices":[server]}),
+        dict(Name="Farman Ghost Update Check", Shell="bash", Body=server_body("discover-release.py"),
+             Timeout=1500, Days=list(range(7)), Minutes=list(range(0,1440,360)), Target={"devices":[server]})
+    ]
     for name, shell, script, env in (
         ("Farman Ghost Ensure Linux", "bash", linux_body, "OS-Linux"),
         ("Farman Ghost Ensure Windows", "powershell", windows_body, "OS-Windows"),
@@ -36,7 +49,7 @@ def main():
             raise ValueError("Existing OS tag required")
         entries.append(dict(Name=name, Shell=shell, Body=script,
             Timeout=int(os.environ.get("GHOST_JOB_TIMEOUT", "1500")),
-            Days=list(range(7)), Minute=int(os.environ.get("GHOST_SCHEDULE_MINUTE", "120")),
+            Days=list(range(7)), Minutes=list(range(int(os.environ.get("GHOST_SCHEDULE_OFFSET", "15")),1440,60)),
             Target={"tags": [tag]}))
     # Registration uses the existing local PostgreSQL installation and native tables.
     import subprocess
@@ -56,7 +69,8 @@ def main():
         name = literal(e["Name"])
         target = literal(json.dumps(e["Target"]))
         days = "ARRAY[" + ",".join(map(str,e["Days"])) + "]"
-        minute = e["Minute"]
+        minutes = e["Minutes"]
+        minute = minutes[0]
         if not 0 <= minute < 1440 or not 5 <= e["Timeout"] <= 1500:
             raise ValueError("Invalid native schedule or timeout")
         statements.append(f"""DO $farman$ BEGIN IF EXISTS (SELECT 1 FROM scripts WHERE name={name} AND updated_by<>\'farman-postinstall\') THEN RAISE EXCEPTION \'Managed script name collision\'; END IF; END $farman$;""")
@@ -64,9 +78,14 @@ def main():
 VALUES ({name},'Farman managed Ghost lifecycle',{literal(e['Shell'])},{literal(e['Body'])},{e['Timeout']},'farman-postinstall',now())
 ON CONFLICT(name) DO UPDATE SET body=EXCLUDED.body,shell=EXCLUDED.shell,timeout=EXCLUDED.timeout,updated_at=now()
 WHERE scripts.updated_by='farman-postinstall';""")
-        statements.append(f"""UPDATE script_schedules x SET target={target}::jsonb,days={days},minute={minute},enabled=true
-FROM scripts s WHERE x.script_id=s.id AND s.name={name} AND x.created_by='farman-postinstall';""")
-        statements.append(f"""INSERT INTO script_schedules(script_id,target,days,minute,enabled,created_by)
+        statements.append(f"""DELETE FROM script_schedules x USING scripts s
+WHERE x.script_id=s.id AND s.name={name} AND x.created_by='farman-postinstall'
+AND (x.minute NOT IN ({",".join(map(str,minutes))}) OR x.target<>{target}::jsonb OR x.days<>{days});""")
+        for minute in minutes:
+            statements.append(f"""UPDATE script_schedules x SET enabled=true FROM scripts s
+WHERE x.script_id=s.id AND s.name={name} AND x.created_by='farman-postinstall'
+AND x.minute={minute} AND x.target={target}::jsonb AND x.days={days};""")
+            statements.append(f"""INSERT INTO script_schedules(script_id,target,days,minute,enabled,created_by)
 SELECT s.id,{target}::jsonb,{days},{minute},true,'farman-postinstall' FROM scripts s
 WHERE s.name={name} AND s.updated_by='farman-postinstall'
 AND NOT EXISTS (SELECT 1 FROM script_schedules x WHERE x.script_id=s.id AND x.target={target}::jsonb AND x.days={days} AND x.minute={minute});""")
