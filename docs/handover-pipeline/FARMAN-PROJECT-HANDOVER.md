@@ -970,3 +970,7 @@ farman-delivery-001/
 4. **ساخت Release Candidate جدید و کنترل Artifactها:** پس از ادغام اصلاحات، یک Candidate یکپارچه با الگوی `farman-0.28.0-rc-<commit12>` بسازید و `SHA256SUMS`، `COMPONENTS.json` و `SOURCE_COMMIT` آن را احراز کنید.
 
 5. **اجرای `T14` و به‌روزرسانی نهایی مستندات (`T15`):** کل ۲۴ معیار بخش ۱۷ را در یک محیط ایزوله و سپس مطابق سیاست مالک روی محیط هدف اجرا کنید؛ پس از ثبت شواهد `E2`/`E3`، مستند `FAB-001` را به نسخه نهایی به‌روز کرده و بخش‌های تاریخی/قدیمی را از وضعیت فعلی جدا کنید.
+
+## ۱۹. شواهد اجرای عملیاتی Release 0a4249a (2026-12-25)
+
+برای وضعیت نصب Candidate، هشت سناریوی Native/Ghost، Run IDها، وضعیت T14/REM و موارد باز، مرجع اجرایی جدید FARMAN-ACCEPTANCE-MATRIX.md و FARMAN-SESSION-SUMMARY.md است. این اجرا نصب/Repair نسخه farman-0.28.0-rc-0a4249a58d35 را روی lab-farman با موفقیت انجام داد؛ اما T14 همچنان PARTIAL است و Release نهایی اعلام نشده است. دو Native User سناریو در سطح OS اجرا شدند، ولی Schema منتشرشده ابزار MCP هنوز execution_context و target_user را نشان نمی‌دهد؛ بنابراین پذیرش API-level آن‌ها باز است. Restore واقعی، Native UI Upgrade، Logto end-to-end و سایر معیارهای باز T14 هنوز انجام نشده‌اند.
