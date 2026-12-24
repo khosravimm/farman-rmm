@@ -5,7 +5,7 @@ bundle=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=${FARMAN_ROOT:-/opt/farman-mcp}
 lock_file=/var/lock/farman-ghost-postinstall.lock
 
-if [[ -z "${RMMZIT_DB:-}" && -r /etc/rmmzit/server.env ]]; then
+if [[ ( -z "${RMMZIT_DB:-}" || -z "${GHOST_PACKAGE_BASE_URL:-}" ) && -r /etc/rmmzit/server.env ]]; then
   set -a
   # shellcheck disable=SC1091
   source /etc/rmmzit/server.env
@@ -59,6 +59,7 @@ python3 "$bundle/update-router-skills.py" --bundle "$bundle" --root "$root" --ve
 persistent="$root/ghost-component"
 if [[ "$bundle" != "$persistent" ]]; then
   stage=$(mktemp -d "$root/.ghost-component.XXXXXX")
+  chmod 0755 "$stage"
   cp -a "$bundle/." "$stage/"
   chmod 0755 "$stage/post-install.sh" "$stage/install-component.sh" "$stage/lifecycle/ensure-linux.sh"
   if [[ -d "$persistent" ]]; then mv "$persistent" "$stage.previous"; fi
