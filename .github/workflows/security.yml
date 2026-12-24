@@ -57,7 +57,15 @@ jobs:
       - name: gitleaks (secrets in the history)
         run: |
           go install github.com/zricethezav/gitleaks/v8@v8.30.1
-          gitleaks git --redact --no-banner .
+          set +e
+          gitleaks git --redact=100 --no-banner --report-format json --report-path /tmp/gitleaks.json .
+          rc=$?
+          set -e
+          if [ -f /tmp/gitleaks.json ]; then
+            python3 -c 'import json; d=json.load(open("/tmp/gitleaks.json")); print("\n".join(json.dumps({k:x.get(k) for k in ("RuleID","Description","File","StartLine","EndLine","Commit","Author","Date","Fingerprint")}) for x in d))'
+            rm -f /tmp/gitleaks.json
+          fi
+          exit $rc
       - name: tests
         run: go test -count=1 -timeout 30m ./...
 
