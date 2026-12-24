@@ -29,21 +29,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git fetch --no-tags https://github.com/Max-Zit/rmmzit.git main
-          upstream=$(git rev-parse FETCH_HEAD)
-          git merge-base --is-ancestor "$upstream" HEAD || { echo "Upstream commit is not an ancestor of fork HEAD"; exit 1; }
-          tag=$(gh api repos/Max-Zit/rmmzit/releases/latest --jq .tag_name)
+          tag="v0.28.0"
+          expected_commit="2c09c0cd5e6d4c442566b0bc225031e0917bd413"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           git fetch --no-tags https://github.com/Max-Zit/rmmzit.git "refs/tags/$tag"
           release=$(git rev-parse 'FETCH_HEAD^{commit}')
-          test "$upstream" = "$release" || { echo 'Upstream main differs from released source; candidate publication withheld'; exit 1; }
+          test "$release" = "$expected_commit" || { echo "Released tag $tag resolved to $release, expected $expected_commit"; exit 1; }
+          git merge-base --is-ancestor "$release" HEAD || { echo "Released upstream commit $release ($tag) is not an ancestor of fork HEAD"; exit 1; }
           server_ver="${tag#v}"
           ghost_comp_ver=$(tr -d '[:space:]' < providers/ghost/VERSION)
           mcp_ver=$(tr -d '[:space:]' < farman-mcp/VERSION)
           ghost_up_ver=$(python3 -c 'import json; print(json.load(open("providers/ghost/lifecycle/release.json"))["upstream_version"])')
           {
             echo "FARMAN_VERSION=$server_ver"
-            echo "UPSTREAM_COMMIT=$upstream"
+            echo "UPSTREAM_COMMIT=$release"
             echo "GHOST_COMPONENT_VERSION=$ghost_comp_ver"
             echo "GHOST_UPSTREAM_VERSION=$ghost_up_ver"
             echo "MCP_VERSION=$mcp_ver"
