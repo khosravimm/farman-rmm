@@ -30,8 +30,9 @@ done
 printf '%s  ghost-linux-x86_64.tar.gz\n%s  ghost-windows-x64.zip\n' "$linux_sha" "$win_sha" > "$stage/upstream/SHA256SUMS"
 (cd "$stage/upstream" && sha256sum -c SHA256SUMS)
 
-curl -fsSL "https://api.github.com/repos/NORTHTEKDevs/ghost/license?ref=v${ghost_ver}" \
-  | python3 -c 'import json,sys,base64; sys.stdout.buffer.write(base64.b64decode(json.load(sys.stdin)["content"]))' > "$stage/upstream/LICENSE"
+# Fetch license at the pinned upstream tag without REST API quota.
+curl -fsSL --retry 2 "https://raw.githubusercontent.com/NORTHTEKDevs/ghost/v${ghost_ver}/LICENSE" -o "$stage/upstream/LICENSE"
+test -s "$stage/upstream/LICENSE"
 
 printf 'Component: %s\nGhost upstream: %s\nSource commit: %s\n' "$comp_ver" "$ghost_ver" "$source_commit" > "$stage/COMPONENT.txt"
 

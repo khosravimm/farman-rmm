@@ -189,7 +189,6 @@ jobs:
             trap 'rm -f "$keyfile"' EXIT
             printf '%s\n' "$FARMAN_RELEASE_KEY" > "$keyfile"
             chmod 600 "$keyfile"
-            go run ./tools/relsign sign -key "$keyfile" -version "$version" -dir dist
             SIGNING_STATUS="signed-farman-key"
           else
             echo "::notice::FARMAN_RELEASE_KEY secret not configured; publishing unsigned prerelease candidate."
@@ -206,6 +205,9 @@ jobs:
           p.write_text(json.dumps(d, indent=2) + "\n")
           PY
           (cd dist && sha256sum $(ls | grep -v '^SHA256SUMS$' | sort) > SHA256SUMS)
+          if [[ "$SIGNING_STATUS" == "signed-farman-key" ]]; then
+            go run ./tools/relsign sign -key "$keyfile" -version "$version" -dir dist
+          fi
       - name: Publish integrated Farman release candidate
         if: github.repository == 'khosravimm/farman-rmm' && github.ref == 'refs/heads/main'
         env:
