@@ -172,7 +172,7 @@ if [ "$FRESH" = 0 ] && [ -x /usr/bin/rmmzit-server ]; then
 fi
 DB_BACKUP_PATH=""
 if [ "$FRESH" = 0 ] && [ -r /etc/rmmzit/server.env ]; then
-    if command -v pg_dump >/dev/null 2>&1; then
+    if command -v pg_dump >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
         mkdir -p /var/cache/rmmzit/backups
         chmod 0700 /var/cache/rmmzit/backups
         _ts=$(date -u +%Y%m%dT%H%M%SZ)
@@ -219,9 +219,25 @@ rc = subprocess.run(
 sys.exit(0 if rc == 0 else 1)
 PYEOF
         if [ "$_pg_rc" -eq 0 ]; then
-            chmod 0600 "$_db_dump"
-            DB_BACKUP_PATH="$_db_dump"
-            say "Saved pre-upgrade PostgreSQL backup: $DB_BACKUP_PATH"
+            _dump_ok=0
+            if [ -s "$_db_dump" ]; then
+                if command -v pg_restore >/dev/null 2>&1; then
+                    if pg_restore --list "$_db_dump" >/dev/null 2>&1; then
+                        _dump_ok=1
+                    fi
+                else
+                    _dump_ok=1
+                fi
+            fi
+            if [ "$_dump_ok" -eq 1 ]; then
+                chmod 0600 "$_db_dump"
+                DB_BACKUP_PATH="$_db_dump"
+                say "Saved and verified pre-upgrade PostgreSQL backup: $DB_BACKUP_PATH"
+            else
+                rm -f "$_db_dump"
+                warn "pre-upgrade PostgreSQL backup verification failed; binary-only rollback may be incompatible after schema migrations"
+            fi
+            unset _dump_ok
         elif [ "$_pg_rc" -ne 2 ]; then
             rm -f "$_db_dump"
             warn "pre-upgrade PostgreSQL backup failed; binary-only rollback may be incompatible after schema migrations"
@@ -230,7 +246,7 @@ PYEOF
         fi
         unset _ts _db_dump _pg_rc
     else
-        warn "pg_dump not found; pre-upgrade PostgreSQL backup skipped (binary-only rollback may be incompatible after schema migrations)"
+        warn "pg_dump or python3 not found; pre-upgrade PostgreSQL backup skipped (binary-only rollback may be incompatible after schema migrations)"
     fi
 fi
 
@@ -405,9 +421,9 @@ if [ "$SERVER_OK" != 1 ]; then
         install -m 0755 "$PREV_BIN_BACKUP" /usr/bin/rmmzit-server
         systemctl restart rmmzit-server || true
         if [ -n "$DB_BACKUP_PATH" ]; then
-            warn "if database migrations ran during the failed start, restore DB backup $DB_BACKUP_PATH before relying on the rolled-back binary"
+            warn "if database migrations ran during the failed start, verify schema compatibility or restore $DB_BACKUP_PATH (e.g. pg_restore --clean --if-exists) before relying on the rolled-back binary"
         else
-            warn "no pre-upgrade DB backup was recorded; verify PostgreSQL schema compatibility before relying on the rolled-back binary"
+            warn "no verified pre-upgrade DB backup was recorded; verify PostgreSQL schema compatibility before relying on the rolled-back binary"
         fi
     fi
     die "the console did not start; see: journalctl -u rmmzit-server"
