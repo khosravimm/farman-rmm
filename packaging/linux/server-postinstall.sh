@@ -130,3 +130,38 @@ if [ -f /var/lib/rmmzit/.appliance ] && [ -e /usr/local/sbin/controlzit-setup ];
     systemctl daemon-reload 2>/dev/null || true
     systemctl --no-block reload ssh 2>/dev/null || true
 fi
+
+# Farman Ghost post-install lifecycle hook (runs as root during DEB/RPM
+# install/upgrade, covering both packaging/install.sh and native root-helper
+# UI upgrades without placing privileged ExecStartPost hooks on the
+# sandboxed rmmzit-server.service). Set FARMAN_SKIP_GHOST_POSTINSTALL=1 when
+# the caller (e.g. packaging/install.sh) executes the patcher directly.
+if [ "${FARMAN_SKIP_GHOST_POSTINSTALL:-0}" != "1" ]; then
+    FARMAN_ROOT="${FARMAN_ROOT:-/opt/farman-mcp}"
+    if [ -f "$FARMAN_ROOT/farman-controller.py" ] && [ -x "$FARMAN_ROOT/ghost-component/post-install.sh" ]; then
+        LOG="/var/log/farman-ghost-patcher.log"
+        LOCK="/var/lock/farman-ghost-postinstall.lock"
+        if command -v flock >/dev/null 2>&1; then
+            (
+                flock -n 9 || { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) postinst: patcher already running, skipped" >> "$LOG"; exit 0; }
+                echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) postinst: invoking Farman Ghost patcher" >> "$LOG"
+                if FARMAN_ROOT="$FARMAN_ROOT" bash "$FARMAN_ROOT/ghost-component/post-install.sh" >> "$LOG" 2>&1; then
+                    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) postinst: Farman Ghost patcher exit 0" >> "$LOG"
+                else
+                    rc=$?
+                    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) postinst: Farman Ghost patcher FAILED exit $rc" >> "$LOG"
+                    echo "WARNING: Farman Ghost post-install patcher failed (exit $rc); see $LOG" >&2
+                fi
+            ) 9>"$LOCK"
+        else
+            echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) postinst: invoking Farman Ghost patcher" >> "$LOG"
+            if FARMAN_ROOT="$FARMAN_ROOT" bash "$FARMAN_ROOT/ghost-component/post-install.sh" >> "$LOG" 2>&1; then
+                echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) postinst: Farman Ghost patcher exit 0" >> "$LOG"
+            else
+                rc=$?
+                echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) postinst: Farman Ghost patcher FAILED exit $rc" >> "$LOG"
+                echo "WARNING: Farman Ghost post-install patcher failed (exit $rc); see $LOG" >&2
+            fi
+        fi
+    fi
+fi

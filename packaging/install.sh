@@ -1,45 +1,96 @@
 #!/bin/sh
-# Installs the RMMZit server on an existing Linux server: PostgreSQL,
-# the newest signed RMMZit release, a database with a random password
-# and the configuration. Run as root on Debian 12+, Ubuntu 22.04+,
-# AlmaLinux / Rocky Linux 9+:
+# Official Farman server installer / upgrader / repair script.
+# Keeps native RMMZit package identity (rmmzit-server), service name,
+# configuration (/etc/rmmzit/server.env), PostgreSQL data and agent protocol.
 #
-#   curl -fsSL https://github.com/Max-Zit/rmmzit/releases/latest/download/install.sh | sudo sh
+# By default installs an integrated branded Farman release from
+# https://github.com/khosravimm/farman-rmm/releases (server DEB/RPM + optional
+# MCP component + versioned Ghost component patcher).
 #
 # Options (sh -s -- OPTIONS when piped):
-#   --version X        install release X instead of the newest one
-#   --db URL           use an existing PostgreSQL database (postgres://…)
-#                      instead of installing PostgreSQL locally
-#   --no-auto-updates  do not switch on automatic security updates of the OS
-#   --source URL       release location (default: the official GitHub releases)
+#   --farman-release TAG          install specific Farman release tag
+#   --version X                   install upstream version X (with --upstream)
+#   --upstream                    install signed upstream MaxZit package (NO Farman brand)
+#   --source URL                  override release base URL
+#   --allow-unsigned-candidate    explicitly allow installing an unsigned Farman candidate
+#                                 after SHA256 verification (never silently bypassed)
+#   --repair                      reinstall the same version and run MCP/Ghost repair
+#   --db URL                      use an existing PostgreSQL database (postgres://...)
+#   --no-auto-updates             do not enable OS automatic security updates
+#   --with-mcp                    install or upgrade the canonical Farman MCP component
+#   --mcp-issuer URL              OIDC issuer URL for MCP (e.g. Logto)
+#   --mcp-resource URL            MCP protected resource URL (e.g. https://mcp.example/mcp)
+#   --mcp-scope SCOPE             OAuth scope required by MCP (default: farman:admin)
+#   --mcp-allowed-hosts LIST      comma-separated allowed Host headers
+#   --mcp-allowed-origins LIST    comma-separated allowed Origin headers
+#   --rmmzit-token-file PATH      existing RMMZit API token file for MCP credential
+#   --ghost-bank-url URL          central Ghost package bank HTTPS URL
+#   --skip-ghost                  skip Ghost component installation/patching
 #
-# Running it again on an installed server updates RMMZit and keeps the
-# configuration and the data.
+# Running again on an existing server upgrades in place while preserving
+# PostgreSQL data, users, enrolled agents, configuration and Farman branding.
 set -eu
 
-SOURCE=https://github.com/Max-Zit/rmmzit/releases
+FARMAN_REPO="khosravimm/farman-rmm"
+FARMAN_RELEASES="https://github.com/${FARMAN_REPO}/releases"
+UPSTREAM_RELEASES="https://github.com/Max-Zit/rmmzit/releases"
+DEFAULT_GHOST_BANK="https://raw.githubusercontent.com/${FARMAN_REPO}/ghost-package-bank"
+
+MODE="farman"
+SOURCE=""
+FARMAN_RELEASE=""
 VERSION=""
 DB_URL=""
 AUTO_UPDATES=1
-# Release signing keys (base64 Ed25519), as in internal/update.TrustedKeys.
-KEYS="PN4k0FwwUIjaVht58ouaDRmO6TzJPZiISY1TB47KmzI="
+ALLOW_UNSIGNED=0
+REPAIR=0
+WITH_MCP=0
+SKIP_GHOST=0
+MCP_ISSUER=""
+MCP_RESOURCE=""
+MCP_SCOPE=""
+MCP_ALLOWED_HOSTS=""
+MCP_ALLOWED_ORIGINS=""
+RMMZIT_TOKEN_FILE=""
+GHOST_BANK_URL="${GHOST_PACKAGE_BASE_URL:-$DEFAULT_GHOST_BANK}"
+FARMAN_ROOT="${FARMAN_ROOT:-/opt/farman-mcp}"
+
+# Upstream Ed25519 release signing keys (base64), matching internal/update.TrustedKeys.
+UPSTREAM_KEYS="PN4k0FwwUIjaVht58ouaDRmO6TzJPZiISY1TB47KmzI="
+# Optional Farman Ed25519 public signing keys (space-separated base64).
+# Empty until the project owner generates and registers an offline Farman signing key.
+FARMAN_KEYS="${FARMAN_TRUSTED_KEYS:-}"
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
+warn() { printf '\033[33mwarning:\033[0m %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --farman-release) FARMAN_RELEASE=${2:?}; shift 2 ;;
         --version) VERSION=${2:?}; shift 2 ;;
+        --upstream) MODE="upstream"; shift ;;
+        --source) SOURCE=${2:?}; shift 2 ;;
+        --allow-unsigned-candidate) ALLOW_UNSIGNED=1; shift ;;
+        --repair) REPAIR=1; shift ;;
         --db) DB_URL=${2:?}; shift 2 ;;
         --no-auto-updates) AUTO_UPDATES=0; shift ;;
-        --source) SOURCE=${2:?}; shift 2 ;;
-        -h|--help) sed -n '2,19p' "$0" 2>/dev/null || true; exit 0 ;;
+        --with-mcp) WITH_MCP=1; shift ;;
+        --mcp-issuer) MCP_ISSUER=${2:?}; shift 2 ;;
+        --mcp-resource) MCP_RESOURCE=${2:?}; shift 2 ;;
+        --mcp-scope) MCP_SCOPE=${2:?}; shift 2 ;;
+        --mcp-allowed-hosts) MCP_ALLOWED_HOSTS=${2:?}; shift 2 ;;
+        --mcp-allowed-origins) MCP_ALLOWED_ORIGINS=${2:?}; shift 2 ;;
+        --rmmzit-token-file) RMMZIT_TOKEN_FILE=${2:?}; shift 2 ;;
+        --ghost-bank-url) GHOST_BANK_URL=${2:?}; shift 2 ;;
+        --skip-ghost) SKIP_GHOST=1; shift ;;
+        -h|--help) sed -n '2,32p' "$0" 2>/dev/null || true; exit 0 ;;
         *) die "unknown option $1" ;;
     esac
 done
 
 [ "$(id -u)" = 0 ] || die "run as root (sudo sh)"
-[ "$(uname -m)" = x86_64 ] || die "the RMMZit server packages are built for x86_64 (amd64)"
+[ "$(uname -m)" = x86_64 ] || die "the Farman/RMMZit server packages are built for x86_64 (amd64)"
 [ -r /etc/os-release ] || die "unknown Linux distribution"
 OS_IDS=$(. /etc/os-release; echo "${ID:-} ${ID_LIKE:-}")
 OS_NAME=$(. /etc/os-release; echo "${PRETTY_NAME:-$ID}")
@@ -49,114 +100,184 @@ case " $OS_IDS " in
     *) die "unsupported distribution $OS_NAME; use Debian, Ubuntu, AlmaLinux or Rocky Linux" ;;
 esac
 
-say "Installing required packages"
-if [ $PM = apt ]; then
+say "Installing required system packages"
+if [ "$PM" = apt ]; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q
-    PKGS="curl openssl ca-certificates postgresql-client"
+    PKGS="curl openssl ca-certificates postgresql-client tar gzip python3 flock"
     [ -z "$DB_URL" ] && PKGS="$PKGS postgresql"
-    [ $AUTO_UPDATES = 1 ] && PKGS="$PKGS unattended-upgrades"
+    [ "$AUTO_UPDATES" = 1 ] && PKGS="$PKGS unattended-upgrades"
     # shellcheck disable=SC2086
-    apt-get install -y -q $PKGS
+    apt-get install -y -q $PKGS || apt-get install -y -q curl openssl ca-certificates postgresql-client tar gzip python3 util-linux $([ -z "$DB_URL" ] && echo postgresql) $([ "$AUTO_UPDATES" = 1 ] && echo unattended-upgrades)
 else
-    PKGS="curl openssl ca-certificates postgresql"
+    PKGS="curl openssl ca-certificates postgresql tar gzip python3 util-linux"
     [ -z "$DB_URL" ] && PKGS="$PKGS postgresql-server"
-    [ $AUTO_UPDATES = 1 ] && PKGS="$PKGS dnf-automatic"
+    [ "$AUTO_UPDATES" = 1 ] && PKGS="$PKGS dnf-automatic"
     # shellcheck disable=SC2086
     dnf install -y -q $PKGS
 fi
-openssl version | grep -q '^OpenSSL [3-9]' || die "OpenSSL 3 or newer is needed to check the release signature"
+openssl version | grep -q '^OpenSSL [3-9]' || die "OpenSSL 3 or newer is needed to verify release signatures"
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-case "$SOURCE" in
-    https://github.com/*) if [ -n "$VERSION" ]; then BASE="$SOURCE/download/v$VERSION"; else BASE="$SOURCE/latest/download"; fi ;;
-    *) BASE="$SOURCE" ;;
-esac
 
-say "Downloading the release from $BASE"
-curl -fsSL -o "$WORK/manifest.json" "$BASE/manifest.json" || die "no release found at $BASE"
-curl -fsSL -o "$WORK/manifest.json.sig" "$BASE/manifest.json.sig" || die "the release has no signature"
+verify_ed25519() {
+    _file="$1"
+    _sig="$2"
+    _keys="$3"
+    [ -n "$_keys" ] || return 1
+    base64 -d "$_sig" > "$WORK/sig.bin" 2>/dev/null || return 1
+    for _k in $_keys; do
+        printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA%s\n-----END PUBLIC KEY-----\n' "$_k" > "$WORK/key.pem"
+        if openssl pkeyutl -verify -pubin -inkey "$WORK/key.pem" -rawin -in "$_file" -sigfile "$WORK/sig.bin" >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    return 1
+}
 
-# The Ed25519 signature, checked with each trusted key (SubjectPublicKeyInfo
-# prefix for Ed25519 + the raw key, in base64).
-base64 -d "$WORK/manifest.json.sig" > "$WORK/sig.bin" 2>/dev/null || die "invalid release signature"
-OK=0
-for k in $KEYS; do
-    printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA%s\n-----END PUBLIC KEY-----\n' "$k" > "$WORK/key.pem"
-    if openssl pkeyutl -verify -pubin -inkey "$WORK/key.pem" -rawin -in "$WORK/manifest.json" -sigfile "$WORK/sig.bin" >/dev/null 2>&1; then
-        OK=1
-        break
-    fi
-done
-[ $OK = 1 ] || die "the release is not signed with an RMMZit release key"
+parse_manifest_server() {
+    awk -v fmt="$FORMAT" '
+        /^  "version":/ { ver = $2; gsub(/[",]/, "", ver) }
+        /^    \{/ { name = kind = format = sum = "" }
+        /"name":/ { name = $2; gsub(/[",]/, "", name) }
+        /"kind":/ { kind = $2; gsub(/[",]/, "", kind) }
+        /"format":/ { format = $2; gsub(/[",]/, "", format) }
+        /"sha256":/ { sum = $2; gsub(/[",]/, "", sum) }
+        /^    \}/ { if (kind == "server" && format == fmt) { pkg = name; pkgsum = sum } }
+        END { printf "%s\n%s\n%s\n", ver, pkg, pkgsum }
+    ' "$1"
+}
 
-# The server package of this distribution's format, with its checksum (the
-# manifest has one "key": value per line).
-# Read into variables without eval: each value is printed on its own line
-# and only plain characters are accepted.
-VALS=$(awk -v fmt="$FORMAT" '
-    /^  "version":/ { ver = $2; gsub(/[",]/, "", ver) }
-    /^    \{/ { name = kind = format = sum = "" }
-    /"name":/ { name = $2; gsub(/[",]/, "", name) }
-    /"kind":/ { kind = $2; gsub(/[",]/, "", kind) }
-    /"format":/ { format = $2; gsub(/[",]/, "", format) }
-    /"sha256":/ { sum = $2; gsub(/[",]/, "", sum) }
-    /^    \}/ { if (kind == "server" && format == fmt) { pkg = name; pkgsum = sum } }
-    END { printf "%s\n%s\n%s\n", ver, pkg, pkgsum }
-' "$WORK/manifest.json")
-REL_VERSION=$(printf '%s\n' "$VALS" | sed -n 1p)
-PKG=$(printf '%s\n' "$VALS" | sed -n 2p)
-PKG_SHA=$(printf '%s\n' "$VALS" | sed -n 3p)
-case "$PKG" in *[!A-Za-z0-9._+-]*) die "the release lists a bad package name" ;; esac
-case "$PKG_SHA" in *[!0-9a-f]*|"") die "the release lists a bad checksum" ;; esac
-case "$REL_VERSION" in *[!0-9.]*|"") die "the release manifest has no valid version" ;; esac
-case "$PKG" in ""|*/*|*..*) die "the release has no $FORMAT server package" ;; esac
-say "RMMZit $REL_VERSION: $PKG"
-curl -fsSL -o "$WORK/$PKG" "$BASE/$PKG" || die "download of $PKG failed"
-echo "$PKG_SHA  $WORK/$PKG" | sha256sum -c - >/dev/null || die "the checksum of $PKG does not match the signed release"
+resolve_latest_farman_tag() {
+    curl -fsSL -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${FARMAN_REPO}/releases?per_page=20" \
+        | python3 -c '
+import json, sys
+for r in json.load(sys.stdin):
+    t = r.get("tag_name", "")
+    if t.startswith("farman-") and not r.get("draft"):
+        names = {a["name"] for a in r.get("assets", [])}
+        if "COMPONENTS.json" in names and "SHA256SUMS" in names:
+            print(t)
+            break
+'
+}
 
 FRESH=1
 [ -f /etc/rmmzit/server.env ] && ! grep -q 'CHANGE_ME' /etc/rmmzit/server.env && FRESH=0
-
-# Preserve a branded/customized operational binary. A Farman-branded server can
-# share the upstream package version but differ in binary content; replacing it
-# with the upstream package breaks branding. Only skip package replacement when
-# the existing installed binary fails package verification.
-SKIP_PKG=0
-if [ $FRESH = 0 ] && [ "${FARMAN_FORCE_PACKAGE_INSTALL:-0}" != "1" ]; then
-    if [ $PM = apt ] && command -v dpkg >/dev/null 2>&1 && dpkg -s rmmzit-server >/dev/null 2>&1; then
-        if dpkg -V rmmzit-server 2>/dev/null | grep -q '/usr/bin/rmmzit-server'; then
-            SKIP_PKG=1
-            echo "Detected modified /usr/bin/rmmzit-server (branded/preserved build); skipping upstream package replacement."
-        fi
-    elif [ $PM = dnf ] && command -v rpm >/dev/null 2>&1 && rpm -q rmmzit-server >/dev/null 2>&1; then
-        if rpm -V rmmzit-server 2>/dev/null | grep -q '/usr/bin/rmmzit-server'; then
-            SKIP_PKG=1
-            echo "Detected modified /usr/bin/rmmzit-server (branded/preserved build); skipping upstream package replacement."
-        fi
-    fi
+PREV_BIN_BACKUP=""
+if [ "$FRESH" = 0 ] && [ -x /usr/bin/rmmzit-server ]; then
+    PREV_BIN_BACKUP="$WORK/rmmzit-server.prev"
+    cp -a /usr/bin/rmmzit-server "$PREV_BIN_BACKUP"
 fi
 
-say "Installing RMMZit $REL_VERSION"
-chmod 644 "$WORK/$PKG"
-if [ $SKIP_PKG = 1 ]; then
-    echo "Keeping existing rmmzit-server binary; running post-install integration only."
+SIGNED_VERIFIED=0
+COMPONENTS_FILE=""
+if [ "$MODE" = "upstream" ]; then
+    SRC="${SOURCE:-$UPSTREAM_RELEASES}"
+    warn "Using --upstream mode: package comes from MaxZit upstream and does NOT carry Farman branding."
+    case "$SRC" in
+        https://github.com/*) if [ -n "$VERSION" ]; then BASE="$SRC/download/v$VERSION"; else BASE="$SRC/latest/download"; fi ;;
+        *) BASE="${SRC%/}" ;;
+    esac
+    say "Downloading signed upstream release from $BASE"
+    curl -fsSL -o "$WORK/manifest.json" "$BASE/manifest.json" || die "no release found at $BASE"
+    curl -fsSL -o "$WORK/manifest.json.sig" "$BASE/manifest.json.sig" || die "the release has no signature"
+    verify_ed25519 "$WORK/manifest.json" "$WORK/manifest.json.sig" "$UPSTREAM_KEYS" || die "the release is not signed with an RMMZit release key"
+    SIGNED_VERIFIED=1
+    VALS=$(parse_manifest_server "$WORK/manifest.json")
+    REL_VERSION=$(printf '%s\n' "$VALS" | sed -n 1p)
+    PKG=$(printf '%s\n' "$VALS" | sed -n 2p)
+    PKG_SHA=$(printf '%s\n' "$VALS" | sed -n 3p)
 else
-    if [ $PM = apt ]; then
-        apt-get install -y -q "$WORK/$PKG"
+    if [ -n "$SOURCE" ]; then
+        BASE="${SOURCE%/}"
     else
-        dnf install -y -q "$WORK/$PKG"
+        if [ -z "$FARMAN_RELEASE" ]; then
+            say "Resolving latest integrated Farman release from ${FARMAN_REPO}"
+            FARMAN_RELEASE=$(resolve_latest_farman_tag) || die "failed to query Farman releases"
+            [ -n "$FARMAN_RELEASE" ] || die "no integrated Farman release found (missing COMPONENTS.json/SHA256SUMS)"
+        fi
+        BASE="${FARMAN_RELEASES}/download/${FARMAN_RELEASE}"
+    fi
+    say "Downloading Farman release metadata from $BASE"
+    curl -fsSL -o "$WORK/SHA256SUMS" "$BASE/SHA256SUMS" || die "SHA256SUMS not found at $BASE"
+    curl -fsSL -o "$WORK/COMPONENTS.json" "$BASE/COMPONENTS.json" || die "COMPONENTS.json not found at $BASE"
+    COMPONENTS_FILE="$WORK/COMPONENTS.json"
+
+    if curl -fsSL -o "$WORK/manifest.json" "$BASE/manifest.json" && curl -fsSL -o "$WORK/manifest.json.sig" "$BASE/manifest.json.sig"; then
+        if verify_ed25519 "$WORK/manifest.json" "$WORK/manifest.json.sig" "$FARMAN_KEYS $UPSTREAM_KEYS"; then
+            SIGNED_VERIFIED=1
+            say "Ed25519 release signature verified"
+        else
+            rm -f "$WORK/manifest.json.sig"
+            if [ "$ALLOW_UNSIGNED" != 1 ]; then
+                die "manifest signature verification failed (check FARMAN_TRUSTED_KEYS or explicitly pass --allow-unsigned-candidate)"
+            fi
+            warn "Proceeding with unsigned/untrusted candidate due to --allow-unsigned-candidate (SHA256 verified)"
+        fi
+    else
+        if [ "$ALLOW_UNSIGNED" != 1 ]; then
+            die "Farman release at $BASE is unsigned; pass --allow-unsigned-candidate only for approved candidate testing"
+        fi
+        warn "Farman release at $BASE has no Ed25519 signature; continuing because --allow-unsigned-candidate was specified"
+    fi
+
+    REL_VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["server_version"])' "$COMPONENTS_FILE")
+    if [ "$FORMAT" = "deb" ]; then
+        PKG="rmmzit-server_${REL_VERSION}_amd64.deb"
+    else
+        PKG="rmmzit-server-${REL_VERSION}-1.x86_64.rpm"
+    fi
+    PKG_SHA=$(awk -v f="$PKG" '$2 == f || $2 == "*"f { print $1; exit }' "$WORK/SHA256SUMS")
+    if [ "$SIGNED_VERIFIED" = 1 ]; then
+        M_VALS=$(parse_manifest_server "$WORK/manifest.json")
+        M_SHA=$(printf '%s\n' "$M_VALS" | sed -n 3p)
+        [ "$M_SHA" = "$PKG_SHA" ] || die "SHA256SUMS disagrees with signed manifest for $PKG"
     fi
 fi
 
-if [ $FRESH = 1 ]; then
-    ENV=/etc/rmmzit/server.env
+case "$PKG" in *[!A-Za-z0-9._+-]*|"") die "the release lists a bad package name: $PKG" ;; esac
+case "$PKG_SHA" in *[!0-9a-fA-F]*|"") die "the release lists a bad checksum for $PKG" ;; esac
+case "$REL_VERSION" in *[!0-9.]*|"") die "the release has no valid version: $REL_VERSION" ;; esac
+case "$PKG" in */*|*..*) die "unsafe package name: $PKG" ;; esac
+
+say "Downloading $PKG ($REL_VERSION)"
+curl -fsSL -o "$WORK/$PKG" "$BASE/$PKG" || die "download of $PKG failed"
+echo "$PKG_SHA  $WORK/$PKG" | sha256sum -c - >/dev/null || die "the checksum of $PKG does not match release metadata"
+
+# Note: Do NOT skip package installation when dpkg/rpm reports a modified
+# binary — Farman releases ship the branded rmmzit-server inside the native
+# package itself, so both upgrades and same-version --repair install cleanly.
+say "Installing $MODE package $PKG ($REL_VERSION)"
+chmod 644 "$WORK/$PKG"
+export FARMAN_SKIP_GHOST_POSTINSTALL=1
+if [ "$PM" = apt ]; then
+    apt-get install -y -q --allow-downgrades --reinstall "$WORK/$PKG" || die "package installation failed"
+else
+    if [ "$REPAIR" = 1 ]; then
+        dnf reinstall -y -q "$WORK/$PKG" || dnf install -y -q "$WORK/$PKG" || die "package repair failed"
+    else
+        dnf install -y -q "$WORK/$PKG" || die "package installation failed"
+        INSTALLED_NOW=$(/usr/bin/rmmzit-server -version 2>/dev/null | awk '{print $NF}' || true)
+        if [ "$INSTALLED_NOW" != "$REL_VERSION" ]; then
+            dnf reinstall -y -q "$WORK/$PKG" || die "package reinstall failed"
+        fi
+    fi
+fi
+unset FARMAN_SKIP_GHOST_POSTINSTALL
+
+# Verify installed binary version matches requested release.
+INSTALLED_VER=$(/usr/bin/rmmzit-server -version 2>/dev/null | awk '{print $NF}' || true)
+[ "$INSTALLED_VER" = "$REL_VERSION" ] || die "installed binary reports version '$INSTALLED_VER', expected '$REL_VERSION'"
+
+# Persist database setup on fresh install only.
+ENV=/etc/rmmzit/server.env
+if [ "$FRESH" = 1 ]; then
     if [ -z "$DB_URL" ]; then
         say "Setting up PostgreSQL"
-        if [ $PM = dnf ] && [ ! -f /var/lib/pgsql/data/PG_VERSION ]; then
+        if [ "$PM" = dnf ] && [ ! -f /var/lib/pgsql/data/PG_VERSION ]; then
             postgresql-setup --initdb
-            # Password sign-in over TCP (the default is ident).
             sed -i 's/^\(host[[:space:]].*127\.0\.0\.1\/32[[:space:]]*\)ident/\1scram-sha-256/; s/^\(host[[:space:]].*::1\/128[[:space:]]*\)ident/\1scram-sha-256/' /var/lib/pgsql/data/pg_hba.conf
         fi
         systemctl enable --now postgresql
@@ -168,14 +289,13 @@ if [ $FRESH = 1 ]; then
     fi
     tmp=$(mktemp)
     grep -v '^RMMZIT_DB=' "$ENV" > "$tmp" || true
-    { cat "$tmp"; echo "RMMZIT_DB=$DB_URL"; } > "$ENV"
-    rm -f "$tmp"
-    chown root:rmmzit "$ENV"
-    chmod 640 "$ENV"
+    { cat "$tmp"; printf 'RMMZIT_DB=%s\n' "$DB_URL"; } > "$tmp.new"
+    install -m 0640 -o root -g rmmzit "$tmp.new" "$ENV"
+    rm -f "$tmp" "$tmp.new"
 fi
 
-if [ $AUTO_UPDATES = 1 ]; then
-    if [ $PM = apt ]; then
+if [ "$AUTO_UPDATES" = 1 ]; then
+    if [ "$PM" = apt ]; then
         printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
     else
         sed -i 's/^upgrade_type.*/upgrade_type = security/; s/^apply_updates.*/apply_updates = yes/' /etc/dnf/automatic.conf 2>/dev/null || true
@@ -183,15 +303,12 @@ if [ $AUTO_UPDATES = 1 ]; then
     fi
 fi
 
-# The console (8443) and the agent endpoint (8444).
 if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
     firewall-cmd -q --permanent --add-port=8443/tcp --add-port=8444/tcp && firewall-cmd -q --reload
 elif command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q 'Status: active'; then
     ufw allow 8443/tcp >/dev/null && ufw allow 8444/tcp >/dev/null
 fi
 
-# start_errors prints the console's last error lines since its restart
-# (nothing when journalctl is missing, e.g. in a container).
 start_errors() {
     command -v journalctl >/dev/null 2>&1 || return 0
     J=$(timeout 15 journalctl -u rmmzit-server --since "@$1" --no-pager -q -o cat -n 500 2>/dev/null) || return 0
@@ -205,59 +322,107 @@ start_errors() {
 systemctl enable rmmzit-server >/dev/null 2>&1 || true
 STARTED=$(date +%s)
 systemctl restart rmmzit-server
+SERVER_OK=0
 for i in $(seq 60); do
-    curl -fsk -o /dev/null https://127.0.0.1:8443/login && break
+    if curl -fsk -o /dev/null https://127.0.0.1:8443/login; then
+        SERVER_OK=1
+        break
+    fi
     sleep 1
 done
-if ! curl -fsk -o /dev/null https://127.0.0.1:8443/login; then
+if [ "$SERVER_OK" != 1 ]; then
     start_errors "$STARTED"
+    if [ -n "$PREV_BIN_BACKUP" ] && [ -f "$PREV_BIN_BACKUP" ]; then
+        warn "Restoring previous /usr/bin/rmmzit-server binary after failed restart"
+        install -m 0755 "$PREV_BIN_BACKUP" /usr/bin/rmmzit-server
+        systemctl restart rmmzit-server || true
+    fi
     die "the console did not start; see: journalctl -u rmmzit-server"
 fi
 
-IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "src") print $(i + 1)}')
-echo
-say "RMMZit $REL_VERSION is running"
-echo "  Web console:  https://${IP:-<this server>}:8443"
-if [ -f /var/lib/rmmzit/setup-token.txt ]; then
-    echo "  Setup token:  $(cat /var/lib/rmmzit/setup-token.txt)"
-    echo "  Open the console, enter the setup token and create the first administrator."
+SERVER_STATUS="installed ($MODE $REL_VERSION, signed=$SIGNED_VERIFIED)"
+MCP_STATUS="not-installed"
+GHOST_STATUS="skipped"
+
+# Optional canonical MCP installation / upgrade / repair.
+if [ "$WITH_MCP" = 1 ] || { [ "$REPAIR" = 1 ] && [ -f "$FARMAN_ROOT/farman-controller.py" ]; }; then
+    if [ -n "$COMPONENTS_FILE" ]; then
+        MCP_ARCHIVE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["mcp_component"]["archive"])' "$COMPONENTS_FILE")
+        MCP_SHA=$(awk -v f="$MCP_ARCHIVE" '$2 == f || $2 == "*"f { print $1; exit }' "$WORK/SHA256SUMS")
+        [ -n "$MCP_SHA" ] || die "MCP archive $MCP_ARCHIVE missing from SHA256SUMS"
+        say "Downloading and installing Farman MCP component ($MCP_ARCHIVE)"
+        curl -fsSL -o "$WORK/$MCP_ARCHIVE" "$BASE/$MCP_ARCHIVE" || die "download of $MCP_ARCHIVE failed"
+        echo "$MCP_SHA  $WORK/$MCP_ARCHIVE" | sha256sum -c - >/dev/null || die "checksum mismatch for $MCP_ARCHIVE"
+        mkdir -p "$WORK/mcp-bundle"
+        tar -xzf "$WORK/$MCP_ARCHIVE" -C "$WORK/mcp-bundle" || die "failed to extract $MCP_ARCHIVE"
+        MCP_ARGS=""
+        [ -n "$MCP_ISSUER" ] && MCP_ARGS="$MCP_ARGS --issuer $MCP_ISSUER"
+        [ -n "$MCP_RESOURCE" ] && MCP_ARGS="$MCP_ARGS --resource $MCP_RESOURCE"
+        [ -n "$MCP_SCOPE" ] && MCP_ARGS="$MCP_ARGS --scope $MCP_SCOPE"
+        [ -n "$MCP_ALLOWED_HOSTS" ] && MCP_ARGS="$MCP_ARGS --allowed-hosts $MCP_ALLOWED_HOSTS"
+        [ -n "$MCP_ALLOWED_ORIGINS" ] && MCP_ARGS="$MCP_ARGS --allowed-origins $MCP_ALLOWED_ORIGINS"
+        [ -n "$RMMZIT_TOKEN_FILE" ] && MCP_ARGS="$MCP_ARGS --rmmzit-token-file $RMMZIT_TOKEN_FILE"
+        # shellcheck disable=SC2086
+        FARMAN_ROOT="$FARMAN_ROOT" bash "$WORK/mcp-bundle/install-mcp.sh" $MCP_ARGS || die "Farman MCP installation failed"
+        MCP_STATUS="installed ($MCP_ARCHIVE)"
+    elif [ -x "$FARMAN_ROOT/install-mcp.sh" ]; then
+        FARMAN_ROOT="$FARMAN_ROOT" bash "$FARMAN_ROOT/install-mcp.sh" || die "Farman MCP repair failed"
+        MCP_STATUS="repaired"
+    else
+        die "--with-mcp requires an integrated Farman release containing COMPONENTS.json"
+    fi
+elif [ -f "$FARMAN_ROOT/farman-controller.py" ]; then
+    MCP_STATUS="existing-preserved"
 fi
-echo "  The browser warns about the certificate once; see Settings -> Certificate for a trusted one."
 
-# Farman post-install integration: invoke the existing versioned Ghost
-# Post-install Patcher automatically after a Farman (RMMZit + Ghost)
-# installation or upgrade. Upstream RMMZit binaries, the signed manifest and
-# existing Ghost scripts are untouched.
-FARMAN_GHOST_TAG=ghost-v1.1.0-candidate.3
-FARMAN_GHOST_ASSET=farman-ghost-1.1.0-candidate.tar.gz
-FARMAN_GHOST_SHA=1d68567d45cc5211807a1eebe460601cdbea79c952ec6047626c5f5e6559dca4
-FARMAN_GHOST_URL=https://github.com/khosravimm/farman-rmm/releases/download/$FARMAN_GHOST_TAG/$FARMAN_GHOST_ASSET
-FARMAN_GHOST_BASE=${GHOST_PACKAGE_BASE_URL:-https://raw.githubusercontent.com/khosravimm/farman-rmm/ghost-package-bank}
-FARMAN_ROOT=${FARMAN_ROOT:-/opt/farman-mcp}
-
-if [ -f "$FARMAN_ROOT/farman-controller.py" ] && [ -f "$FARMAN_ROOT/skills/manifest.json" ]; then
+# Persist central Ghost package bank URL cleanly (atomic, preserving 0640 root:rmmzit).
+if [ "$SKIP_GHOST" != 1 ] && [ -f "$FARMAN_ROOT/farman-controller.py" ] && [ -f "$FARMAN_ROOT/skills/manifest.json" ]; then
     say "Applying Farman Ghost post-install patcher"
-    # Persist the central package bank URL for future patcher invocations.
-    ENV=/etc/rmmzit/server.env
+    case "$GHOST_BANK_URL" in
+        https://*) ;;
+        *) die "GHOST_PACKAGE_BASE_URL must be an HTTPS URL: $GHOST_BANK_URL" ;;
+    esac
     tmp=$(mktemp)
     grep -v '^GHOST_PACKAGE_BASE_URL=' "$ENV" > "$tmp" || true
     if [ -s "$tmp" ] && [ -n "$(tail -c 1 "$tmp")" ]; then printf '\n' >> "$tmp"; fi
-    printf 'GHOST_PACKAGE_BASE_URL=%s\n' "$FARMAN_GHOST_BASE" >> "$tmp"
-    cat "$tmp" > "$ENV"
+    printf 'GHOST_PACKAGE_BASE_URL=%s\n' "$GHOST_BANK_URL" >> "$tmp"
+    install -m 0640 -o root -g rmmzit "$tmp" "$ENV"
     rm -f "$tmp"
-    export GHOST_PACKAGE_BASE_URL="$FARMAN_GHOST_BASE"
+    export GHOST_PACKAGE_BASE_URL="$GHOST_BANK_URL"
     export FARMAN_ROOT
-    if [ -f "$FARMAN_ROOT/ghost-component/post-install.sh" ]; then
+
+    if [ -n "$COMPONENTS_FILE" ]; then
+        GHOST_ARCHIVE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["ghost_component"]["archive"])' "$COMPONENTS_FILE")
+        GHOST_SHA=$(awk -v f="$GHOST_ARCHIVE" '$2 == f || $2 == "*"f { print $1; exit }' "$WORK/SHA256SUMS")
+        [ -n "$GHOST_SHA" ] || die "Ghost archive $GHOST_ARCHIVE missing from SHA256SUMS"
+        curl -fsSL -o "$WORK/$GHOST_ARCHIVE" "$BASE/$GHOST_ARCHIVE" || die "download of $GHOST_ARCHIVE failed"
+        echo "$GHOST_SHA  $WORK/$GHOST_ARCHIVE" | sha256sum -c - >/dev/null || die "checksum mismatch for $GHOST_ARCHIVE"
+        mkdir -p "$WORK/ghost-bundle"
+        tar -xzf "$WORK/$GHOST_ARCHIVE" -C "$WORK/ghost-bundle" || die "extraction of $GHOST_ARCHIVE failed"
+        bash "$WORK/ghost-bundle/post-install.sh" || die "Farman Ghost post-install patcher failed"
+        GHOST_STATUS="installed ($GHOST_ARCHIVE)"
+    elif [ -x "$FARMAN_ROOT/ghost-component/post-install.sh" ]; then
         bash "$FARMAN_ROOT/ghost-component/post-install.sh" || die "Farman Ghost post-install patcher failed"
+        GHOST_STATUS="repaired (existing bundle)"
     else
-        PATCH_WORK=$(mktemp -d)
-        trap 'rm -rf "$WORK" "$PATCH_WORK"' EXIT
-        curl -fsSL -o "$PATCH_WORK/$FARMAN_GHOST_ASSET" "$FARMAN_GHOST_URL" || die "download of $FARMAN_GHOST_ASSET failed"
-        echo "$FARMAN_GHOST_SHA  $PATCH_WORK/$FARMAN_GHOST_ASSET" | sha256sum -c - >/dev/null || die "the checksum of $FARMAN_GHOST_ASSET does not match"
-        mkdir "$PATCH_WORK/bundle"
-        tar -xzf "$PATCH_WORK/$FARMAN_GHOST_ASSET" -C "$PATCH_WORK/bundle" || die "extraction of $FARMAN_GHOST_ASSET failed"
-        bash "$PATCH_WORK/bundle/post-install.sh" || die "Farman Ghost post-install patcher failed"
+        die "No Ghost component bundle available in release or at $FARMAN_ROOT/ghost-component"
     fi
+elif [ "$SKIP_GHOST" = 1 ]; then
+    GHOST_STATUS="skipped (--skip-ghost)"
 else
-    echo "Farman Ghost component is not installed; post-install patcher skipped."
+    GHOST_STATUS="skipped (MCP not installed; use --with-mcp for full Farman install)"
+fi
+
+IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "src") print $(i + 1)}' || true)
+echo
+say "Installation summary"
+echo "  Server:       $SERVER_STATUS"
+echo "  Web console:  https://${IP:-<this server>}:8443"
+echo "  MCP:          $MCP_STATUS"
+echo "  Ghost:        $GHOST_STATUS"
+if [ "$MCP_STATUS" = "not-installed" ] || [ "$GHOST_STATUS" = "skipped (MCP not installed; use --with-mcp for full Farman install)" ]; then
+    echo "  NOTE: Base server is running, but full Farman (MCP + Ghost) is NOT yet installed."
+fi
+if [ -f /var/lib/rmmzit/setup-token.txt ]; then
+    echo "  Setup token:  $(cat /var/lib/rmmzit/setup-token.txt)"
 fi

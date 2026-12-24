@@ -1,0 +1,40 @@
+name: Ghost package bank sync
+on:
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ghost-package-bank-sync
+  cancel-in-progress: false
+jobs:
+  sync-bank:
+    if: github.repository == 'khosravimm/farman-rmm'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout canonical main (scripts)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+          persist-credentials: false
+      - name: Checkout ghost-package-bank branch
+        uses: actions/checkout@v4
+        with:
+          ref: ghost-package-bank
+          path: bank
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Discover, verify and publish upstream Ghost release
+        env:
+          GHOST_PACKAGE_BANK: ${{ runner.temp }}/ghost-bank
+          GHOST_PACKAGE_BANK_GIT_DIR: ${{ github.workspace }}/bank
+        run: |
+          set -euo pipefail
+          git -C bank config user.name "github-actions[bot]"
+          git -C bank config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 main/providers/ghost/lifecycle/discover-release.py

@@ -6,8 +6,13 @@ on:
     paths-ignore:
       - 'FARMAN.md'
       - 'README.md'
+      - 'docs/**'
+      - 'audit/**'
 permissions:
   contents: write
+concurrency:
+  group: farman-build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     permissions:
@@ -19,10 +24,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Resolve upstream release identity
+      - name: Resolve upstream and component versions
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           git fetch --no-tags https://github.com/Max-Zit/rmmzit.git main
           upstream=$(git rev-parse FETCH_HEAD)
           git merge-base --is-ancestor "$upstream" HEAD || { echo "Upstream commit is not an ancestor of fork HEAD"; exit 1; }
@@ -31,26 +37,121 @@ jobs:
           git fetch --no-tags https://github.com/Max-Zit/rmmzit.git "refs/tags/$tag"
           release=$(git rev-parse 'FETCH_HEAD^{commit}')
           test "$upstream" = "$release" || { echo 'Upstream main differs from released source; candidate publication withheld'; exit 1; }
-          echo "FARMAN_VERSION=${tag#v}" >> "$GITHUB_ENV"
+          server_ver="${tag#v}"
+          ghost_comp_ver=$(tr -d '[:space:]' < providers/ghost/VERSION)
+          mcp_ver=$(tr -d '[:space:]' < farman-mcp/VERSION)
+          ghost_up_ver=$(python3 -c 'import json; print(json.load(open("providers/ghost/lifecycle/release.json"))["upstream_version"])')
+          {
+            echo "FARMAN_VERSION=$server_ver"
+            echo "UPSTREAM_COMMIT=$upstream"
+            echo "GHOST_COMPONENT_VERSION=$ghost_comp_ver"
+            echo "GHOST_UPSTREAM_VERSION=$ghost_up_ver"
+            echo "MCP_VERSION=$mcp_ver"
+          } >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Branding gate
         run: go test ./internal/web -run '^TestBrandName$' -count=1
       - name: Build gate
         run: go build ./...
       - name: Full upstream test gate
         run: go test ./...
-      - name: Package Linux server candidate
+      - name: Farman Python & shell validation
         run: |
-          mkdir -p dist
+          set -euo pipefail
+          python3 -m pip install --quiet -r farman-mcp/requirements.txt
+          python3 -m py_compile farman-mcp/*.py farman-mcp/tests/*.py providers/ghost/*.py providers/ghost/lifecycle/*.py providers/ghost/runtime/*.py providers/ghost/tests/*.py
+          bash -n packaging/install.sh packaging/linux/server-postinstall.sh farman-mcp/install-mcp.sh farman-mcp/build-component.sh providers/ghost/post-install.sh providers/ghost/install-component.sh providers/ghost/build-component.sh providers/ghost/lifecycle/ensure-linux.sh
+          python3 -m unittest discover -s farman-mcp/tests -v
+          python3 -m unittest discover -s providers/ghost/tests -v
+      - name: Build branded Linux server binary and DEB/RPM packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist bin/pkg/downloads
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$FARMAN_VERSION" -o dist/rmmzit-server ./cmd/rmmzit-server
-          cp THIRD_PARTY_LICENSES.md dist/
+          ./dist/rmmzit-server -version | grep -Fx "rmmzit-server $FARMAN_VERSION"
+          cp dist/rmmzit-server bin/pkg/rmmzit-server
+
+          # Preserve verified upstream agent installers in the server package downloads
+          # directory so native agent enrollment and signing identity remain unchanged.
+          up_work=$(mktemp -d)
+          gh release download "v$FARMAN_VERSION" --repo Max-Zit/rmmzit --dir "$up_work" \
+            --pattern 'manifest.json' --pattern 'manifest.json.sig' \
+            --pattern 'rmmzit-agent-*'
+          for agent_file in rmmzit-agent-x64.msi rmmzit-agent-x64.json rmmzit-agent-linux-amd64 rmmzit-agent-linux-amd64.json rmmzit-agent-linux-arm64 rmmzit-agent-linux-arm64.json; do
+            ver_file="rmmzit-agent-$FARMAN_VERSION-${agent_file#rmmzit-agent-}"
+            if [[ -f "$up_work/$ver_file" ]]; then
+              go run ./tools/relsign verify -dir "$up_work" -file "$ver_file"
+              cp "$up_work/$ver_file" "bin/pkg/downloads/$agent_file"
+            fi
+          done
+          rm -rf "$up_work"
+          # Ensure all expected agent download files exist (fallback build Linux agents from merged source if absent)
+          for arch in amd64 arm64; do
+            if [[ ! -f "bin/pkg/downloads/rmmzit-agent-linux-$arch" ]]; then
+              GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$FARMAN_VERSION" -o "bin/pkg/downloads/rmmzit-agent-linux-$arch" ./cmd/rmmzit-agent
+              printf '{"version":"%s"}\n' "$FARMAN_VERSION" > "bin/pkg/downloads/rmmzit-agent-linux-$arch.json"
+            fi
+          done
+
+          export VERSION="$FARMAN_VERSION" ARCH=amd64
+          NFPM="go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.0"
+          $NFPM package --config packaging/linux/nfpm-server.yaml --packager deb --target dist/
+          $NFPM package --config packaging/linux/nfpm-server.yaml --packager rpm --target dist/
+      - name: Package Farman MCP component
+        run: |
+          set -euo pipefail
+          bash farman-mcp/build-component.sh dist
+      - name: Package Farman Ghost component
+        run: |
+          set -euo pipefail
+          bash providers/ghost/build-component.sh dist
+      - name: Assemble release metadata and checksums
+        run: |
+          set -euo pipefail
+          cp packaging/install.sh dist/install.sh
+          cp THIRD_PARTY_LICENSES.md dist/THIRD_PARTY_LICENSES.md
           git rev-parse HEAD > dist/SOURCE_COMMIT
           printf '%s\n' "$FARMAN_VERSION" > dist/VERSION
-          ./dist/rmmzit-server -version | grep -Fx "rmmzit-server $FARMAN_VERSION"
-          (cd dist && sha256sum rmmzit-server THIRD_PARTY_LICENSES.md SOURCE_COMMIT VERSION > SHA256SUMS)
+          python3 - <<'PY'
+          import json, os, hashlib
+          from pathlib import Path
+          from datetime import datetime, timezone
+          dist = Path("dist")
+          def sha(name):
+              return hashlib.sha256((dist / name).read_bytes()).hexdigest()
+          files = sorted(p.name for p in dist.iterdir() if p.is_file() and p.name not in ("SHA256SUMS", "COMPONENTS.json", "manifest.json", "manifest.json.sig"))
+          meta = {
+              "product": "Farman",
+              "package_identity": "rmmzit-server",
+              "server_version": os.environ["FARMAN_VERSION"],
+              "source_commit": (dist / "SOURCE_COMMIT").read_text().strip(),
+              "upstream_repo": "https://github.com/Max-Zit/rmmzit",
+              "upstream_commit": os.environ["UPSTREAM_COMMIT"],
+              "mcp_component": {
+                  "version": os.environ["MCP_VERSION"],
+                  "archive": f"farman-mcp-{os.environ['MCP_VERSION']}.tar.gz",
+              },
+              "ghost_component": {
+                  "version": os.environ["GHOST_COMPONENT_VERSION"],
+                  "upstream_version": os.environ["GHOST_UPSTREAM_VERSION"],
+                  "archive": f"farman-ghost-{os.environ['GHOST_COMPONENT_VERSION']}.tar.gz",
+                  "package_bank": "https://raw.githubusercontent.com/khosravimm/farman-rmm/ghost-package-bank",
+              },
+              "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "signing_status": "pending-publish-step",
+              "artifacts": {n: sha(n) for n in files},
+          }
+          (dist / "COMPONENTS.json").write_text(json.dumps(meta, indent=2) + "\n")
+          PY
+          (cd dist && sha256sum $(ls | grep -v '^SHA256SUMS$' | sort) > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: farman-linux-amd64-candidate
@@ -63,19 +164,61 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
       - uses: actions/download-artifact@v4
         with:
           name: farman-linux-amd64-candidate
           path: dist
-      - run: cd dist && sha256sum -c SHA256SUMS
-      - name: Publish isolated server candidate
+      - name: Verify artifact checksums
+        run: cd dist && sha256sum -c SHA256SUMS
+      - name: Optional Ed25519 manifest signing (requires FARMAN_RELEASE_KEY secret)
+        env:
+          FARMAN_RELEASE_KEY: ${{ secrets.FARMAN_RELEASE_KEY }}
+        run: |
+          set -euo pipefail
+          version=$(tr -d '[:space:]' < dist/VERSION)
+          if [[ -n "$FARMAN_RELEASE_KEY" ]]; then
+            keyfile=$(mktemp)
+            trap 'rm -f "$keyfile"' EXIT
+            printf '%s\n' "$FARMAN_RELEASE_KEY" > "$keyfile"
+            chmod 600 "$keyfile"
+            go run ./tools/relsign sign -key "$keyfile" -version "$version" -dir dist
+            SIGNING_STATUS="signed-farman-key"
+          else
+            echo "::notice::FARMAN_RELEASE_KEY secret not configured; publishing unsigned prerelease candidate."
+            SIGNING_STATUS="unsigned-candidate"
+          fi
+          export SIGNING_STATUS
+          echo "SIGNING_STATUS=$SIGNING_STATUS" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path("dist/COMPONENTS.json")
+          d = json.loads(p.read_text())
+          d["signing_status"] = os.environ["SIGNING_STATUS"]
+          p.write_text(json.dumps(d, indent=2) + "\n")
+          PY
+          (cd dist && sha256sum $(ls | grep -v '^SHA256SUMS$' | sort) > SHA256SUMS)
+      - name: Publish integrated Farman release candidate
         if: github.repository == 'khosravimm/farman-rmm' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(cat dist/VERSION)
+          set -euo pipefail
+          version=$(tr -d '[:space:]' < dist/VERSION)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$(cat dist/SOURCE_COMMIT)" = "$GITHUB_SHA"
+          test "$(tr -d '[:space:]' < dist/SOURCE_COMMIT)" = "$GITHUB_SHA"
           tag="farman-$version-rc-${GITHUB_SHA:0:12}"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Farman $version server candidate" --notes "Branding-only server candidate; not an upstream signed update. Source: $GITHUB_SHA" dist/rmmzit-server dist/SHA256SUMS dist/SOURCE_COMMIT dist/VERSION dist/THIRD_PARTY_LICENSES.md
+          notes="Integrated Farman $version candidate (branded rmmzit-server + DEB/RPM + MCP + Ghost component + installer). Signing status: $SIGNING_STATUS. Not an upstream MaxZit-signed update. Source: $GITHUB_SHA"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Farman $version integrated candidate ($SIGNING_STATUS)" \
+            --notes "$notes" \
+            dist/*

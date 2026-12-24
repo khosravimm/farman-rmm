@@ -27,7 +27,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           before=$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)
-          gh api --method POST repos/$GITHUB_REPOSITORY/merge-upstream -f branch=main
+          if ! gh api --method POST repos/$GITHUB_REPOSITORY/merge-upstream -f branch=main; then
+            echo "::error::Upstream merge failed (possible conflict requiring manual review)"
+            exit 1
+          fi
           after=$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)
           if [ "$before" != "$after" ]; then
             echo changed=true >> "$GITHUB_OUTPUT"
