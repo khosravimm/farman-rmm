@@ -25,18 +25,23 @@ DEFAULT_HANDOVER = BASE_DIR / "FARMAN-PROJECT-HANDOVER.md"
 AUDIT_JSON = BASE_DIR / "FARMAN-PIPELINE-AUDIT.json"
 AUDIT_MD = BASE_DIR / "FARMAN-PIPELINE-AUDIT.md"
 
-LAB_SENSITIVE_MARKERS = [
-    "<INTERNAL-FARMAN-SERVER>",
-    "<INTERNAL-RMMZIT-SERVER>",
-    "<INTERNAL-BUILD-HOST>",
-    "<INTERNAL-WIN-TEST-HOST>",
-    "<INTERNAL-WORKSTATION>",
-    "<INTERNAL-LINUX-AI-HOST>",
-    "<INTERNAL-LAB-ARCHIVE>",
-    "<SERVER-ENV-PATH>",
-    "<MCP-ENV-PATH>",
-    "<RUNNER-WORKSPACE>",
-]
+LAB_SENSITIVE_MARKERS = {
+    "INTERNAL_HOSTNAME": [
+        "LAB-GitLab", "LAB-RMMZit", "lab-farman", "Safe-Laptop", "Lab-Win11",
+        "LAB-Win11", "lab-gitlab", "LAB-Kali", "LAB-Knowledge-DB", "LAB-Malcolm",
+        "lab-malcolm", "lab-knowledge-db",
+    ],
+    "INTERNAL_PATH": [
+        r"D:\AI-LAB", r"D:\\AI-LAB", "/home/gitlab-runner", "/etc/rmmzit/server.env",
+        "/etc/farman-mcp/farman-mcp.env", "/var/lib/rmmzit/setup-token.txt",
+        "/var/lib/farman-mcp/state.db",
+    ],
+    "INTERNAL_USER": [r"SAFE-LAPTOP\mahdi", r"SAFE-LAPTOP\\mahdi", "gitlab-runner", "mahdi"],
+}
+IPV4_RE = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
+SAFE_TEST_IPS = {"127.0.0.1", "0.0.0.0", "1.1.1.1", "8.8.8.8", "192.0.2.1", "198.51.100.1", "203.0.113.1"}
+INTERNAL_SID_RE = re.compile(r"S-1-5-21-\d+-\d+-\d+-\d+")
+
 
 
 def load_manifest(path: Path) -> dict[str, Any]:
@@ -134,17 +139,44 @@ def audit_handover_doc(handover_text: str, manifest: dict[str, Any]) -> dict[str
     }
 
 
-def scan_f12_markers(handover_text: str) -> dict[str, Any]:
+def scan_f12_markers(public_text: str) -> dict[str, Any]:
+    """Scan public-facing project text for internal host, path, user and IP data.
+
+    Findings expose only marker categories, never the matched internal value.
+    """
     hits: list[dict[str, Any]] = []
-    for marker in LAB_SENSITIVE_MARKERS:
-        count = handover_text.count(marker)
-        if count > 0:
-            hits.append({"marker": marker, "occurrences": count})
+    for category, markers in LAB_SENSITIVE_MARKERS.items():
+        count = sum(public_text.count(marker) for marker in markers)
+        if count:
+            hits.append({"marker": category, "occurrences": count})
+    ip_count = sum(ip not in SAFE_TEST_IPS for ip in IPV4_RE.findall(public_text))
+    sid_count = len(INTERNAL_SID_RE.findall(public_text))
+    if ip_count:
+        hits.append({"marker": "INTERNAL_IP", "occurrences": ip_count})
+    if sid_count:
+        hits.append({"marker": "INTERNAL_SID", "occurrences": sid_count})
     return {
         "total_distinct_markers_found": len(hits),
         "total_occurrences": sum(h["occurrences"] for h in hits),
         "findings": hits,
     }
+
+
+def scan_public_surface(repo_root: Path) -> str:
+    """Collect public documentation and release metadata for F-12 scanning."""
+    candidates = [repo_root / "README.md", repo_root / "FARMAN.md"]
+    for folder in (repo_root / "docs", repo_root / "audit", repo_root / ".github"):
+        if folder.exists():
+            candidates.extend(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in {".md", ".json", ".yml", ".yaml", ".txt"})
+    parts: list[str] = []
+    for path in sorted(set(candidates)):
+        if not path.is_file() or path.name in {"FARMAN-PIPELINE-AUDIT.md", "FARMAN-PIPELINE-AUDIT.json"}:
+            continue
+        try:
+            parts.append(path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, OSError):
+            continue
+    return "\n".join(parts)
 
 
 def evaluate_tasks(
@@ -170,12 +202,15 @@ def evaluate_tasks(
         elif status == "CI_PASS_BASELINE":
             outcome = "PASS_HISTORICAL_CI"
             detail = "بر مبنای شواهد CI ثبت‌شده در سند؛ در این Sandbox بازاجرا نشده است."
-        elif mode == "OWNER_DECISION":
+        elif mode == "OWNER_DECISION" and status in {"DEFERRED_BY_OWNER", "AWAITING_OWNER_DECISION"}:
             outcome = status
-            detail = "نیازمند تصمیم صریح مالک پروژه پیش از اجرا."
+            detail = t.get("status_detail", "نیازمند تصمیم صریح مالک پروژه پیش از اجرا.")
+        elif status.startswith(("PASS", "PARTIAL", "FIXED", "IMPLEMENTED", "BLOCKED", "PENDING", "OWNER_APPROVED")):
+            outcome = status
+            detail = t.get("status_detail", "وضعیت ثبت‌شده در مانیفست؛ شواهد اجرایی در سند تحویل درج شده است.")
         else:
             outcome = "BLOCKED_EXTERNAL_LAB"
-            detail = "نیازمند دسترسی به زیرساخت ساخت / مخزن رسمی / سرورهای هدف."
+            detail = t.get("status_detail", "نیازمند دسترسی به زیرساخت ساخت / مخزن رسمی / سرورهای هدف.")
 
         results.append(
             {
@@ -275,7 +310,7 @@ def main() -> int:
 
     dag = compute_dag_waves(manifest["tasks"])
     doc_audit = audit_handover_doc(handover_text, manifest)
-    f12_scan = scan_f12_markers(handover_text)
+    f12_scan = scan_f12_markers(scan_public_surface(args.handover.resolve().parents[2]))
     task_results = evaluate_tasks(manifest, doc_audit, f12_scan)
 
     summary_counts: dict[str, int] = defaultdict(int)

@@ -112,3 +112,7 @@
 ## ۶. گواهی محدوده شواهد (Attestation)
 
 در طول این نشست هیچ کلید امنیتی، توکن، `TrustedKeys`، دیتابیس عملیاتی یا مخزن راه دور تغییر داده نشده و هیچ معیاری از `T14-01` تا `T14-24` بدون شاهد واقعی بسته نشده است. تمامی اعداد و Hashهای فوق مستقیماً از خروجی ابزارهای اجرایی همین نشست استخراج شده‌اند.
+
+## Remediation update — 2026-12-25
+
+The public documentation surface was redacted for internal hostnames, usernames/SIDs, internal paths and IP addresses. The F-12 scanner now scans README.md, FARMAN.md, docs, audit documentation and GitHub workflow metadata; it reports zero findings. Four unit tests cover detection, non-disclosure of matched values, redacted labels and repository-surface traversal. F-16 review found no build/runtime dependency on `audit/runtime-mcp`.

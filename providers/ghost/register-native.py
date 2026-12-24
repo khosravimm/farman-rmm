@@ -58,44 +58,11 @@ def build_script_bodies(bundle: Path, base_url: str, linux_root: str, windows_ro
         f"export GHOST_ROOT={shlex.quote(linux_root)}\n"
         "w=$(mktemp -d)\n"
         "trap 'rm -rf \"$w\"' EXIT\n"
-        "curl -fsSL --retry 2 \"$GHOST_PACKAGE_BASE_URL/release.json\" -o \"$w/release.json\"\n"
+        "curl -4 -fsSL --retry 2 \"$GHOST_PACKAGE_BASE_URL/release.json\" -o \"$w/release.json\"\n"
         f"printf %s {enc(linux)} | base64 -d > \"$w/ensure.sh\"\n"
         "bash \"$w/ensure.sh\" \"$w/release.json\"\n"
     )
-    linux_body += r"""python3 - "$w/release.json" <<'GHOST_SCHEMA_PY'
-import json, os, subprocess, sys
-v = json.load(open(sys.argv[1]))["upstream_version"]
-p = subprocess.Popen([os.path.join(os.environ.get("GHOST_ROOT", "/opt/farman/ghost"), v, "ghost-mcp")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-def send(req):
-    p.stdin.write(json.dumps(req) + "\n")
-    p.stdin.flush()
-    if "id" in req:
-        while True:
-            line = p.stdout.readline()
-            if not line:
-                raise RuntimeError("Ghost closed stdout")
-            result = json.loads(line)
-            if result.get("id") == req["id"]:
-                if "error" in result:
-                    raise RuntimeError(str(result["error"]))
-                return result["result"]
-try:
-    send(dict(jsonrpc="2.0", id=1, method="initialize", params=dict(protocolVersion="2024-11-05", capabilities={}, clientInfo=dict(name="farman", version="1.2"))))
-    send(dict(jsonrpc="2.0", method="notifications/initialized"))
-    tools = []
-    cursor = None
-    while True:
-        page = send(dict(jsonrpc="2.0", id=2, method="tools/list", params={"cursor": cursor} if cursor else {}))
-        tools.extend(page["tools"])
-        cursor = page.get("nextCursor")
-        if not cursor:
-            break
-    print("GHOST_SCHEMA:" + json.dumps(dict(version=v, tools=tools), ensure_ascii=True))
-finally:
-    p.terminate()
-    p.wait()
-GHOST_SCHEMA_PY
-"""
+
 
     win_base = base.replace("'", "''")
     win_root = windows_root.replace("'", "''")
@@ -106,7 +73,7 @@ GHOST_SCHEMA_PY
         "$w = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())\n"
         "New-Item -ItemType Directory $w | Out-Null\n"
         "try {\n"
-        "Invoke-WebRequest -UseBasicParsing -Uri ($env:GHOST_PACKAGE_BASE_URL + '/release.json') -OutFile (Join-Path $w 'release.json')\n"
+        "$curl = Get-Command curl.exe -ErrorAction Stop; & $curl.Source -4 --fail --location --retry 2 --output (Join-Path $w 'release.json') ($env:GHOST_PACKAGE_BASE_URL + '/release.json'); if ($LASTEXITCODE -ne 0) { throw 'Failed to download Ghost release manifest' }\n"
         f"[IO.File]::WriteAllBytes((Join-Path $w 'ensure.ps1'), [Convert]::FromBase64String('{enc(windows)}'))\n"
     )
     windows_body += (
@@ -137,44 +104,7 @@ GHOST_SCHEMA_PY
     if reg_block:
         windows_body += f"{reg_block}\n"
 
-    windows_body += r"""
-$v = (Get-Content (Join-Path $w 'release.json') -Raw | ConvertFrom-Json).upstream_version
-$p = New-Object Diagnostics.Process
-$p.StartInfo.FileName = Join-Path $root "$v\bin\ghost-mcp.exe"
-$p.StartInfo.UseShellExecute = $false
-$p.StartInfo.RedirectStandardInput = $true
-$p.StartInfo.RedirectStandardOutput = $true
-$p.StartInfo.CreateNoWindow = $true
-[void]$p.Start()
-function Send-Ghost($req) {
-  $p.StandardInput.WriteLine(($req | ConvertTo-Json -Compress -Depth 50))
-  $p.StandardInput.Flush()
-  if ($req.ContainsKey('id')) {
-    do {
-      $line = $p.StandardOutput.ReadLine()
-      if ($null -eq $line) { throw 'Ghost closed stdout' }
-      $reply = $line | ConvertFrom-Json
-    } until ($reply.id -eq $req.id)
-    if ($reply.error) { throw ($reply.error | ConvertTo-Json -Compress) }
-    return $reply.result
-  }
-}
-try {
-  $null = Send-Ghost @{jsonrpc='2.0';id=1;method='initialize';params=@{protocolVersion='2024-11-05';capabilities=@{};clientInfo=@{name='farman';version='1.2'}}}
-  Send-Ghost @{jsonrpc='2.0';method='notifications/initialized'}
-  $tools = @(); $cursor = $null
-  do {
-    $params = @{}; if ($cursor) { $params.cursor = $cursor }
-    $page = Send-Ghost @{jsonrpc='2.0';id=2;method='tools/list';params=$params}
-    $tools += @($page.tools); $cursor = $page.nextCursor
-  } while ($cursor)
-  Write-Output ('GHOST_SCHEMA:' + (@{version=$v;tools=$tools} | ConvertTo-Json -Depth 50 -Compress))
-} finally {
-  if (!$p.HasExited) { $p.Kill() }
-  $p.Dispose()
-}
-} finally { Remove-Item $w -Recurse -Force }
-"""
+
     return linux_body, windows_body
 
 

@@ -68,6 +68,7 @@ jobs:
           bash -n packaging/install.sh packaging/linux/server-postinstall.sh farman-mcp/install-mcp.sh farman-mcp/build-component.sh providers/ghost/post-install.sh providers/ghost/install-component.sh providers/ghost/build-component.sh providers/ghost/lifecycle/ensure-linux.sh
           python3 -m unittest discover -s farman-mcp/tests -v
           python3 -m unittest discover -s providers/ghost/tests -v
+          python3 -m unittest discover -s docs/handover-pipeline -p 'test_*.py' -v
       - name: Package Farman MCP component for native UI upgrades
         run: |
           set -euo pipefail

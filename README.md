@@ -169,7 +169,7 @@ sudo apt install ./rmmzit-server_X_amd64.deb      # Debian, Ubuntu
 sudo dnf install ./rmmzit-server-X-1.x86_64.rpm   # AlmaLinux, Rocky Linux
 ```
 
-Set `RMMZIT_DB` in `/etc/rmmzit/server.env`, then `systemctl enable --now rmmzit-server`. The setup token is in `/var/lib/rmmzit/setup-token.txt`.
+Set `RMMZIT_DB` in `SERVER_ENV_FILE`, then `systemctl enable --now rmmzit-server`. The setup token is in `INITIAL_SETUP_TOKEN_FILE`.
 
 ### 5. Docker
 

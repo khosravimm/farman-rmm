@@ -74,7 +74,7 @@ flowchart TD
 | دارایی | مسیر/هویت |
 |---|---|
 | Server | /usr/bin/rmmzit-server؛ rmmzit-server.service؛ user/group rmmzit |
-| Server config | /etc/rmmzit/server.env |
+| Server config | SERVER_ENV_FILE |
 | DB/data | PostgreSQL موجود؛ /var/lib/rmmzit |
 | Helper | /var/lib/rmmzit/helper/{request,result,server}.json؛ /var/cache/rmmzit |
 | MCP | /opt/farman-mcp/farman-controller.py؛ venv؛ farman-mcp.service؛ skills/manifest.json |
@@ -83,7 +83,7 @@ flowchart TD
 | Ghost local bank | /var/lib/rmmzit/ghost-packages |
 | Canonical distribution bank | https://raw.githubusercontent.com/khosravimm/farman-rmm/ghost-package-bank |
 | Linux Ghost | /opt/farman/ghost/{version}/{ghost,ghost-mcp,ghost-http} |
-| Windows Ghost | D:\AI-LAB\Releases\Ghost\{version}\bin ؛ transport sibling |
+| Windows Ghost | INTERNAL_LAB_ARCHIVE\Releases\Ghost\{version}\bin ؛ transport sibling |
 | Windows task | Farman-Ghost-MCP-Invoke |
 | Config contracts | RMMZIT_DB, FARMAN_ROOT, FARMAN_SERVICE, GHOST_PACKAGE_BASE_URL, GHOST_PACKAGE_BANK_GIT_DIR, FARMAN_SERVER_DEVICE_ID, GHOST_INTEGRATION_BUNDLE |
 مقادیر بالا مسیرهای فعلی یا پیش‌فرض کد هستند، نه الزام به ثابت‌کردن محیط یا انتشار اطلاعات محرمانه.
@@ -100,7 +100,7 @@ source env → tag sync → register --check → shared router updater (مگر g
 ### 5.5 چرخه Ghost
 OS Tag Sync ساعتی؛ Update Check هر شش ساعت؛ Ensure Linux/Windows ساعتی با offset پیش‌فرض 15 دقیقه. چهار اسکریپت در scripts و script_schedules ثبت می‌شوند؛ scheduler جدید وجود ندارد. Managerها manifest بانک را دریافت و SHA را بررسی می‌کنند؛ schema واقعی با GHOST_SCHEMA ثبت می‌شود. discover-release پس از دریافت schema هر دو OS برای نسخه هدف، shared updater را فراخوانی می‌کند. انتشار Git bank مشروط به checkout و auth موجود است.
 ### 5.6 Router و Transport
-Router ابزارهای Windows و Linux را با schema موجود و device_id اختیاری ارائه می‌کند؛ device_id را قبل از forwarding حذف و registry/OS/online را بررسی می‌کند. Linux از native Bash job و stdio process؛ Windows از native PowerShell job، فایل request و task تعاملی استفاده می‌کند. پیش‌فرض‌ها device 1 و 4، prefix لینوکس lab_gitlab_ هستند. Job state، exit_code، timeout و truncation بررسی می‌شوند. Session persistence و concurrency عمومی اثبات نشده‌اند.
+Router ابزارهای Windows و Linux را با schema موجود و device_id اختیاری ارائه می‌کند؛ device_id را قبل از forwarding حذف و registry/OS/online را بررسی می‌کند. Linux از native Bash job و stdio process؛ Windows از native PowerShell job، فایل request و task تعاملی استفاده می‌کند. پیش‌فرض‌ها Windows test device و 4، prefix لینوکس lab_gitlab_ هستند. Job state، exit_code، timeout و truncation بررسی می‌شوند. Session persistence و concurrency عمومی اثبات نشده‌اند.
 
 ## 6. شکاف‌های قطعی و حدود اصلاح
 | ID | شاهد کد | اثر | قرارداد اصلاح (نه طرح اجرایی تصویب‌نشده) |
@@ -130,9 +130,9 @@ T14 تنها Gate عملیاتی موجود: نصب/ارتقای نسخه برن
 باز: مسیر نصب اولیه MCP و منشأ artifact آن در canonical main (فایل controller در tree مشاهده نشد؛ نبود فایل در این شاخه به معنی نبود محصول نیست)، کد دقیق adapter/authorization موجود و قرارداد actual inventory، مسیرهای appliance/docker و native web update entrypoint در حد ارتباط با مأموریت، تطبیق نسخه واقعی deploy با source. تا روشن شدن این موارد، طراحی تفصیلی GAP-02/GAP-03 قطعی نیست.
 ## 9.1 تکمیل شواهد عملیاتی — 2026-12-24
 مبنای بررسی جاری: cd02b21ea6e51fe29a545014ac4940672b691a68. شاخه main در آغاز بررسی دقیقاً همین HEAD بود.
-- FAB-R01/R02، GAP-01/GAP-03: Native Job 615 / Task 741 / Run 706، device 12، exit 0، 534 ms، بدون timeout/truncation: SHA256 باینری عملیاتی d92a6dd115346987eb5dbe4a9f669eef824af99426c714a90c5efae4b6dcc8ac با Artifact برند قبلی برابر است. این شاهد حفظ برند فعلی است، نه پذیرش نصب تازه یا ارتقا.
+- FAB-R01/R02، GAP-01/GAP-03: Native Job 615 / Task 741 / Run 706، registered server device، exit 0، 534 ms، بدون timeout/truncation: SHA256 باینری عملیاتی d92a6dd115346987eb5dbe4a9f669eef824af99426c714a90c5efae4b6dcc8ac با Artifact برند قبلی برابر است. این شاهد حفظ برند فعلی است، نه پذیرش نصب تازه یا ارتقا.
 - FAB-R03، GAP-02/GAP-06: همان Run وجود controller، rmmzit_adapter.py، farman_token_verifier.py، farman_sequence.py، farman_task_reconcile.py، farman_recovery_migration.py، mission_state.py، ghost_provider.py، ghost_route.py و skills/manifest.json را احراز کرد. Controller SHA256 b7a6594d8fc2d807b0f64d0f248030009098e4b6314eb3d0c41e77bb9e312dda. تحلیل AST: import RMMZit از rmmzit_adapter، FastMCP، FarmanTokenVerifier، farman_sequence و install از ghost_route. وجود فایل به معنی ضرورت یا استفاده فعال تمام مؤلفه‌ها نیست.
-- سرویس farman-mcp.service فعال، unit در /etc/systemd/system/farman-mcp.service، کاربر farman-mcp؛ drop-in موجود. Registry زنده ۱۲ دستگاه آنلاین؛ device 12 سرور، 4 GitLab، 1 Win11، 2 Safe-Laptop. Skills زنده: farman-native 0.2.1، knowledge-maintenance 1.0.1، ssh-connect 1.0.1، github-access 1.0.0، ghost-native 1.1.0.
+- سرویس farman-mcp.service فعال، unit در /etc/systemd/system/farman-mcp.service، کاربر farman-mcp؛ drop-in موجود. Registry زنده ۱۲ دستگاه آنلاین؛ registered server device سرور، 4 GitLab، 1 Win11، 2 Windows Test Workstation. Skills زنده: farman-native 0.2.1، knowledge-maintenance 1.0.1، ssh-connect 1.0.1، github-access 1.0.0، ghost-native 1.1.0.
 - قرارداد مشاهده‌شده Job: submit_script با device_id/shell/script/timeout/idempotency_key، UUID کنترل‌کننده و seq، state queued سپس done، native_id=741 و run_id=706؛ run_result شامل exit_code، duration_ms، timed_out، truncated، output. این قرارداد مشاهده‌شده است؛ کد داخلی Adapter هنوز کامل مطالعه نشده.
 - بررسی فهرست Release رسمی: ۲۷ release بازگشت داده شد؛ assetهای برند شامل binary و metadata، Ghost component شامل tar.gz و checksum، و بانک Ghost شامل archive و release.json است. بسته مستقل نصب MCP در این فهرست مشاهده نشد؛ منشأ نصب اولیه هنوز باز است.
 - مطالعه مستقیم packaging/appliance/install.sh: نصب DEB از /root/rmmzit-install، marker appliance و firstboot service؛ در خود این فایل MCP یا Patcher فراخوانی نمی‌شود. tools/release/promote.sh صریحاً Max-Zit/rmmzit را هدف می‌گیرد و مسیر انتشار فرمان نیست.
@@ -143,7 +143,7 @@ T14 تنها Gate عملیاتی موجود: نصب/ارتقای نسخه برن
 - FAB-R03 / GAP-02: Job 616 / Task 742 / Run 707، exit 0، 1590 ms، بدون timeout/truncation. AST فایل‌های عملیاتی: controller 125، adapter 43، sequence 49، reconcile 33، recovery migration 28، mission_state 37 خط. وجود فایل به معنی فعال بودن آن نیست.
 - Adapter RMMZit: constructor(certificate, credential)، get(path)، inventory()، task_status(task_id)، run_result(run_id)، post(path,payload,key=None)، submit_script(device_id,shell,script,timeout,key). inventory از /devices استفاده می‌کند. قرارداد بدنه هنوز کامل مطالعه نشده؛ Adapter جدید ایجاد نشود.
 - venv عملیاتی: /opt/farman-mcp/venv؛ mcp 1.30.0، httpx 0.29.0، pydantic 2.14.4، PyJWT 2.15.1، cryptography 51.0.1، starlette 1.11.2، uvicorn 0.58.0. این فهرست جزئی است نه lockfile.
-- LAB-GitLab: checkout تاریخی /home/gitlab-runner/github-workspaces/farman-legacy در 176d7df6e762dfd5a42aa796c5b0ff16e1805aa0؛ providers/ghost/runtime/farman-controller.py و providers/ghost/install-component.sh موجودند. فقط مرجع تاریخی؛ توسعه و انتشار صرفاً canonical. خطای dubious ownership با اجرای Git تحت gitlab-runner رفع شد؛ تنظیم Git تغییر نکرد. Installer کامل MCP هنوز احراز نشده.
+- Build Host: checkout تاریخی INTERNAL_RUNNER_WORKSPACE/farman-legacy در 176d7df6e762dfd5a42aa796c5b0ff16e1805aa0؛ providers/ghost/runtime/farman-controller.py و providers/ghost/install-component.sh موجودند. فقط مرجع تاریخی؛ توسعه و انتشار صرفاً canonical. خطای dubious ownership با اجرای Git تحت build-service-account رفع شد؛ تنظیم Git تغییر نکرد. Installer کامل MCP هنوز احراز نشده.
 - هیچ تغییر runtime یا معماری؛ GAP-02 و T14 باز.
 
 ## 9.3 مطالعه کامل بدنه MCP — 2026-12-24
@@ -158,7 +158,7 @@ FAB-R03/R05، GAP-02/GAP-06: Job 620 / Task 746 / Run 711، exit 0، 43 ms، ب�
 ## 9.4 تطبیق منشأ Controller و Installer تاریخی — 2026-12-24
 - FAB-R03/GAP-02: SHA256 فایل providers/ghost/runtime/farman-controller.py در checkout تاریخی 176d7df6e762dfd5a42aa796c5b0ff16e1805aa0 دقیقاً برابر فایل عملیاتی Run 706 است: b7a6594d8fc2d807b0f64d0f248030009098e4b6314eb3d0c41e77bb9e312dda. تطابق محتوا احراز شد، نه منشأ نصب.
 - مطالعه کامل providers/ghost/install-component.sh تاریخی: نیازمند controller و venv موجود؛ backup، نصب provider/router/skills، درج hook در controller، به‌روزرسانی manifest و SHA256، py_compile، restart و is-active، rollback با trap ERR. این component installer است نه bootstrap مستقل MCP.
-- Workspaceهای بازیابی روی LAB-GitLab: farman-rmm، farman-ghost-build.o2utOs، ghost-final.ucu0p5، ghost-patcher.bWtMXR، ghost-patcher.yKMSnV، ghost-release، ghost-updater.A6tA3c. صرف وجود مسیر دلیل اعتبار artifact نیست. مخازن تاریخی فقط خواندنی.
+- Workspaceهای بازیابی روی Build Host: farman-rmm، farman-ghost-build.o2utOs، ghost-final.ucu0p5، ghost-patcher.bWtMXR، ghost-patcher.yKMSnV، ghost-release، ghost-updater.A6tA3c. صرف وجود مسیر دلیل اعتبار artifact نیست. مخازن تاریخی فقط خواندنی.
 - GAP-02 باز؛ هیچ تغییر اجرایی یا T14 انجام نشده.
 
 ## 9.5 بازیابی سوابق نصب MCP — 2026-12-24
@@ -170,7 +170,7 @@ FAB-R03/R05، GAP-02/GAP-06: Job 620 / Task 746 / Run 711، exit 0، 43 ms، ب�
 ## 9.6 آماده‌سازی ممیزی مستقل — 2026-12-24
 - Source عملیاتی ۹ فایل Python در audit/runtime-mcp ثبت شد (commit 945f5e2، task756/run721). SHA256 هر ۹ فایل با Run719 برابر است.
 - پنج Skill، manifest، دو catalog ابزار Ghost، active-version و pip freeze در commit 94c9136 ثبت شدند (task758/run723). این snapshot فقط شاهد ممیزی است؛ نه مسیر نصب یا پیاده‌سازی موازی.
-- LAB-GitLab main همگام و working tree clean؛ 930 فایل tracked قبل از این به‌روزرسانی. بررسی نام فایل‌های موقت/backup/credential مورد قابل حذف نشان نداد؛ internal/backup و internal/legacy کد محصول هستند و حفظ شدند.
+- Build Host main همگام و working tree clean؛ 930 فایل tracked قبل از این به‌روزرسانی. بررسی نام فایل‌های موقت/backup/credential مورد قابل حذف نشان نداد؛ internal/backup و internal/legacy کد محصول هستند و حفظ شدند.
 - Gitleaks working-tree scan سه هشدار: دو fixture ناقص PEM در internal/web/diagnostics_internal_test.go:15 و fuzz_internal_test.go:149؛ یک کلید عمومی امضای release در packaging/install.sh:25. بر اساس context این موارد secret عملیاتی نیستند؛ حذف نشدند. تاریخچه کامل Git اسکن نشده است.
 - ممیزی GitHub-only می‌تواند Source موجود و snapshot عملیاتی را بررسی کند. Installer مستقل، lock قابل بازتولید و اسکریپت‌های تاریخی خارج مخزن هنوز به عنوان شواهد ناقص گزارش شوند؛ T14 انجام نشده.
 

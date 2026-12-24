@@ -51,7 +51,7 @@ case "$base" in
   *) echo "GHOST_PACKAGE_BASE_URL must be an HTTPS URL" >&2; exit 2 ;;
 esac
 
-curl -fSL --retry 2 "${base%/}/$version/$archive" -o "$work/$archive"
+curl -4 -fSL --retry 2 "${base%/}/$version/$archive" -o "$work/$archive"
 printf '%s  %s\n' "$sha" "$work/$archive" | sha256sum -c -
 mkdir "$work/unpack" "$work/install"
 tar -xzf "$work/$archive" -C "$work/unpack"

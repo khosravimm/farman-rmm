@@ -697,7 +697,7 @@ git diff "$BASE" HEAD -- .github/workflows/
 | پشتیبان‌های Native Helper | `/var/cache/rmmzit/backups/` | 
 | MCP Runtime | `/opt/farman-mcp/` | 
 | MCP Configuration | `<MCP-ENV-PATH>` | 
-| MCP State | `/var/lib/farman-mcp/state.db` | 
+| MCP State | `MCP_STATE_DATABASE` |
 | Ghost Integration | `/opt/farman-mcp/ghost-component/` | 
 | Skills Manifest | `/opt/farman-mcp/skills/manifest.json` | 
 | Patcher Log | `/var/log/farman-ghost-patcher.log` | 
@@ -973,4 +973,13 @@ farman-delivery-001/
 
 ## ۱۹. شواهد اجرای عملیاتی Release 0a4249a (2026-12-25)
 
-برای وضعیت نصب Candidate، هشت سناریوی Native/Ghost، Run IDها، وضعیت T14/REM و موارد باز، مرجع اجرایی جدید FARMAN-ACCEPTANCE-MATRIX.md و FARMAN-SESSION-SUMMARY.md است. این اجرا نصب/Repair نسخه farman-0.28.0-rc-0a4249a58d35 را روی lab-farman با موفقیت انجام داد؛ اما T14 همچنان PARTIAL است و Release نهایی اعلام نشده است. دو Native User سناریو در سطح OS اجرا شدند، ولی Schema منتشرشده ابزار MCP هنوز execution_context و target_user را نشان نمی‌دهد؛ بنابراین پذیرش API-level آن‌ها باز است. Restore واقعی، Native UI Upgrade، Logto end-to-end و سایر معیارهای باز T14 هنوز انجام نشده‌اند.
+برای وضعیت نصب Candidate، هشت سناریوی Native/Ghost، Run IDها، وضعیت T14/REM و موارد باز، مرجع اجرایی جدید FARMAN-ACCEPTANCE-MATRIX.md و FARMAN-SESSION-SUMMARY.md است. این اجرا نصب/Repair نسخه farman-0.28.0-rc-0a4249a58d35 را روی farman-server با موفقیت انجام داد؛ اما T14 همچنان PARTIAL است و Release نهایی اعلام نشده است. دو Native User سناریو در سطح OS اجرا شدند، ولی Schema منتشرشده ابزار MCP هنوز execution_context و target_user را نشان نمی‌دهد؛ بنابراین پذیرش API-level آن‌ها باز است. Restore واقعی، Native UI Upgrade، Logto end-to-end و سایر معیارهای باز T14 هنوز انجام نشده‌اند.
+
+
+## ۲۰. ادامه مأموریت تکمیل عملیاتی (2026-12-25)
+
+- اصلاح Windows Native User Context به API بومی `run_as=user` در MCP 0.3.1؛ اجرای قبلی با wrapper تحت SYSTEM برای Gate معتبر نیست.
+- اصلاح Ghost ensure scripts برای IPv4 و حذف schema probe از SYSTEM scheduled scripts.
+- ثبت شواهد F-12/F-16: صفر یافته در سطح عمومی مستندات؛ عدم وابستگی build/runtime به `audit/runtime-mcp`.
+- Native UI Upgrade: بسته DEB/RPM شامل MCP archive و Hook حفظ مؤلفه‌ها است؛ آزمون UI update امضاشده تا زمان provision کلید ساده Ed25519 ممکن نیست.
+- وضعیت دقیق، Run IDها و موارد باز در `FARMAN-ACCEPTANCE-MATRIX.md` و `FARMAN-SESSION-SUMMARY.md` نگهداری می‌شوند.

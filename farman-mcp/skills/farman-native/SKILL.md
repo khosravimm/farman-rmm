@@ -6,7 +6,7 @@ description: Operational workflow for Farman MCP.
 # Farman native operations
 Use `farman_list_devices` to verify target identity and online status before running scripts.
 
-For the current legacy retirement mission, LAB-Win11 (5f8d13f0-f9db-44fb-9bce-9c7215c694b8) must be accessed exclusively via RDC. If RDC is unavailable, report the dependency as blocked; do not use Farman or SSH as a substitute. Preserve VM21 and shared Portal/Nginx/PostgreSQL. LAB-AI legacy agent removal requires owner action; do not retry through another route.
+For the current legacy retirement mission, Windows Test Host (5f8d13f0-f9db-44fb-9bce-9c7215c694b8) must be accessed exclusively via RDC. If RDC is unavailable, report the dependency as blocked; do not use Farman or SSH as a substitute. Preserve VM21 and shared Portal/Nginx/PostgreSQL. LAB-AI legacy agent removal requires owner action; do not retry through another route.
 
 Submit authorized scripts with `farman_submit_script` and a unique `idempotency_key`. Independent devices execute on independent per-device lanes so an offline device never blocks unrelated devices. Pass an explicit shared `lane` or `depends_on` job UUID when strict ordering across dependent mission steps is required.
 

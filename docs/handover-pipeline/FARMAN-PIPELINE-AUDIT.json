@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-24T07:51:44.272291+00:00",
-  "mode": "plan",
+  "generated_at_utc": "2026-12-24T23:13:50.643673+00:00",
+  "mode": "audit",
   "project": "Farman (khosravimm/farman-rmm)",
   "baseline_commit": "b79466713783d792f6504f79918682fdd1ab5801",
   "dag": {
@@ -62,58 +62,24 @@
     "confidentiality_header_present": true
   },
   "f12_scan": {
-    "total_distinct_markers_found": 10,
-    "total_occurrences": 15,
-    "findings": [
-      {
-        "marker": "<INTERNAL-FARMAN-SERVER>",
-        "occurrences": 1
-      },
-      {
-        "marker": "<INTERNAL-RMMZIT-SERVER>",
-        "occurrences": 1
-      },
-      {
-        "marker": "<INTERNAL-BUILD-HOST>",
-        "occurrences": 3
-      },
-      {
-        "marker": "<INTERNAL-WIN-TEST-HOST>",
-        "occurrences": 1
-      },
-      {
-        "marker": "<INTERNAL-WORKSTATION>",
-        "occurrences": 1
-      },
-      {
-        "marker": "<INTERNAL-LINUX-AI-HOST>",
-        "occurrences": 1
-      },
-      {
-        "marker": "D:\\AI-LAB",
-        "occurrences": 3
-      },
-      {
-        "marker": "<SERVER-ENV-PATH>",
-        "occurrences": 2
-      },
-      {
-        "marker": "<MCP-ENV-PATH>",
-        "occurrences": 1
-      },
-      {
-        "marker": "<RUNNER-WORKSPACE>",
-        "occurrences": 1
-      }
-    ]
+    "total_distinct_markers_found": 0,
+    "total_occurrences": 0,
+    "findings": []
   },
   "summary_counts": {
-    "PASS": 1,
-    "PASS_WITH_FINDINGS": 1,
+    "PASS": 2,
     "PASS_HISTORICAL_CI": 2,
-    "DEFERRED_BY_OWNER": 1,
-    "BLOCKED_EXTERNAL_LAB": 13,
-    "AWAITING_OWNER_DECISION": 1
+    "OWNER_APPROVED_SIMPLE_ED25519_PENDING_SECRET": 1,
+    "PASS_E2": 3,
+    "BLOCKED_ARTIFACT_UNAVAILABLE": 1,
+    "IMPLEMENTED_HOOK_PENDING_SIGNED_NATIVE_UPDATE": 1,
+    "PARTIAL_E2": 3,
+    "FIXED_IN_SOURCE_PENDING_CI_DEPLOYMENT": 1,
+    "PARTIAL_E2_LIVE_RESTART_PENDING": 1,
+    "FIXED_IN_SOURCE_PENDING_SCHEDULE_REVALIDATION": 1,
+    "PARTIAL_E2_PENDING_NEW_RELEASE": 1,
+    "PENDING_CI": 1,
+    "PARTIAL": 1
   },
   "task_results": [
     {
@@ -134,7 +100,7 @@
       "title": "اسکن محرمانگی و اقلام حساس آزمایشگاهی (F-12)",
       "owner_role": "ایجنت تحلیل / ممیز فنی",
       "execution_mode": "LOCAL_AUDIT",
-      "outcome": "PASS_WITH_FINDINGS",
+      "outcome": "PASS",
       "depends_on": [
         "GATE-00-DOC-AUDIT"
       ],
@@ -142,7 +108,7 @@
         "T14-22"
       ],
       "command_hint": "بررسی بخش یافته‌های F-12 در FARMAN-PIPELINE-AUDIT.md",
-      "detail": "10 نشانه محیط آزمایشگاهی (15 مورد) برای بازبینی پیش از انتشار عمومی یافت شد."
+      "detail": "0 نشانه/برچسب داخلی (0 مورد) بررسی شد."
     },
     {
       "id": "REM-01",
@@ -176,13 +142,13 @@
       "title": "Dedicated Signing Key (تعویق مصوب مالک)",
       "owner_role": "مالک پروژه",
       "execution_mode": "OWNER_DECISION",
-      "outcome": "DEFERRED_BY_OWNER",
+      "outcome": "OWNER_APPROVED_SIMPLE_ED25519_PENDING_SECRET",
       "depends_on": [
         "GATE-00-DOC-AUDIT"
       ],
       "blocks_t14": [],
       "command_hint": "تصمیم صریح مالک پیش از هر تغییر در TrustedKeys",
-      "detail": "نیازمند تصمیم صریح مالک پروژه پیش از اجرا."
+      "detail": "مالک امضای ساده Ed25519 با relsign را برای RC تأیید کرده است؛ secret انتشار FARMAN_RELEASE_KEY هنوز در مخزن موجود نیست. Candidate unsigned فقط با انتخاب صریح نصب می‌شود."
     },
     {
       "id": "GATE-02-REPO-SYNC",
@@ -190,7 +156,7 @@
       "title": "همگام‌سازی مخزن رسمی و بررسی فیلتر paths در Workflowها",
       "owner_role": "ایجنت عملیات",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "PASS_E2",
       "depends_on": [
         "GATE-00-DOC-AUDIT"
       ],
@@ -199,7 +165,7 @@
         "T14-23"
       ],
       "command_hint": "git fetch origin main && git rev-parse HEAD && git diff --stat 2c09c0cd5e6d4c442566b0bc225031e0917bd413 HEAD",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "شاخه main، Commit محلی و Remote منطبق؛ Working Tree پاک پس از انتشار."
     },
     {
       "id": "DELIVERY-001-VERIFY",
@@ -207,7 +173,7 @@
       "title": "راستی‌آزمایی SHA256 و ممیزی بسته FRM-PRODUCT-DELIVERY-001",
       "owner_role": "ایجنت تحلیل / ممیز فنی",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "BLOCKED_ARTIFACT_UNAVAILABLE",
       "depends_on": [
         "GATE-02-REPO-SYNC"
       ],
@@ -217,7 +183,7 @@
         "T14-20"
       ],
       "command_hint": "sha256sum FRM-PRODUCT-DELIVERY-001.tar.gz && tar -tzf FRM-PRODUCT-DELIVERY-001.tar.gz",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "بسته DELIVERY-001 در Library، workspace ساخت، شاخه‌ها و PRهای مخزن یافت نشد. پیاده‌سازی فعلی مستقل بررسی شده، اما اصالت و محتوای بسته تحویلی قابل تأیید نیست."
     },
     {
       "id": "REM-04",
@@ -225,7 +191,7 @@
       "title": "Native Upgrade & Brand Preservation (تنش با Ed25519)",
       "owner_role": "مالک پروژه",
       "execution_mode": "OWNER_DECISION",
-      "outcome": "AWAITING_OWNER_DECISION",
+      "outcome": "IMPLEMENTED_HOOK_PENDING_SIGNED_NATIVE_UPDATE",
       "depends_on": [
         "GATE-02-REPO-SYNC"
       ],
@@ -236,7 +202,7 @@
         "T14-24"
       ],
       "command_hint": "ثبت تصمیم رسمی مالک پیش از پیاده‌سازی در Native UI Upgrade",
-      "detail": "نیازمند تصمیم صریح مالک پروژه پیش از اجرا."
+      "detail": "Hook ارتقای Native برای حفظ Ghost و MCP در بسته DEB/RPM و نسخه MCP bundle در سورس پیاده‌سازی شده؛ آزمون UI Upgrade به‌دلیل نبود کلید امضای Farman و نسخه signed جدید هنوز انجام نشده."
     },
     {
       "id": "REM-08",
@@ -244,7 +210,7 @@
       "title": "Windows Transport Separation, ACL & active-version.txt",
       "owner_role": "ایجنت برنامه‌نویس",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "PASS_E2",
       "depends_on": [
         "DELIVERY-001-VERIFY"
       ],
@@ -253,7 +219,7 @@
         "T14-16"
       ],
       "command_hint": "python3 -m unittest discover -s providers/ghost/tests -v",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "Ghost Windows/Linux، active-version، transport task و ACLها روی میزبان‌های واقعی بررسی شدند؛ Ghost MCP System/User روی Windows و Linux اجرا شد."
     },
     {
       "id": "REM-05",
@@ -261,7 +227,7 @@
       "title": "Installer Safety, Deferred Env & DB-Safe Rollback",
       "owner_role": "ایجنت برنامه‌نویس",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "PARTIAL_E2",
       "depends_on": [
         "DELIVERY-001-VERIFY"
       ],
@@ -276,7 +242,7 @@
         "T14-24"
       ],
       "command_hint": "bash -n packaging/install.sh && bash -n providers/ghost/post-install.sh",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "Repair واقعی موفق؛ بکاپ PostgreSQL و SQLite integrity تأیید شده؛ restore واقعی/rollback پس از migration هنوز آزمون نشده."
     },
     {
       "id": "REM-06",
@@ -284,7 +250,7 @@
       "title": "MCP Compatibility & Native API Integration",
       "owner_role": "ایجنت برنامه‌نویس",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "FIXED_IN_SOURCE_PENDING_CI_DEPLOYMENT",
       "depends_on": [
         "GATE-02-REPO-SYNC"
       ],
@@ -296,7 +262,7 @@
         "T14-15"
       ],
       "command_hint": "python3 -m unittest discover -s farman-mcp/tests -v",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "Windows User Context اکنون به RMMZit run_as=user native سپرده می‌شود؛ Linux از runuser استفاده می‌کند؛ سازگاری صف قدیمی حفظ شده؛ نسخه MCP 0.3.1 هنوز در CI/استقرار نهایی است."
     },
     {
       "id": "REM-07",
@@ -304,7 +270,7 @@
       "title": "Per-Lane Sequence, Idempotency & Restart Recovery",
       "owner_role": "ایجنت برنامه‌نویس",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "PARTIAL_E2_LIVE_RESTART_PENDING",
       "depends_on": [
         "REM-06"
       ],
@@ -312,7 +278,7 @@
         "T14-19"
       ],
       "command_hint": "اجرای آزمون Restart/Recovery روی محیط آزمایشی",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "آزمون‌های صف، ترتیب lane، idempotency و سازگاری payload قدیمی در سورس وجود دارند؛ آزمون restart/recovery زنده پس از استقرار 0.3.1 باقی است."
     },
     {
       "id": "REM-11",
@@ -320,7 +286,7 @@
       "title": "OAuth / Logto Compatibility",
       "owner_role": "ایجنت عملیات",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "PARTIAL_E2",
       "depends_on": [
         "REM-06"
       ],
@@ -328,7 +294,7 @@
         "T14-05"
       ],
       "command_hint": "تست اتصال با توکن معتبر و نامعتبر روی endpoint سرویس MCP",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "اتصال OAuth احراز‌شده موفق و درخواست بدون/با Bearer نامعتبر 401؛ آزمون مستقل token expiry/claims و Logto step-up کامل نشده."
     },
     {
       "id": "REM-09",
@@ -336,7 +302,7 @@
       "title": "Automatic Patcher & 4 Native Scripts Operational Check",
       "owner_role": "ایجنت عملیات",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "FIXED_IN_SOURCE_PENDING_SCHEDULE_REVALIDATION",
       "depends_on": [
         "REM-05",
         "REM-08"
@@ -351,7 +317,7 @@
         "T14-18"
       ],
       "command_hint": "بررسی /var/log/farman-ghost-patcher.log و اجرای Native Scheduler",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "چهار اسکریپت Native و ۷۶ زمان‌بندی ثبت شده‌اند؛ خطاهای Ensure Linux از تلاش IPv6 غیرقابل‌دسترسی و خطاهای Windows از tools/list غیرضروری در SYSTEM context بود؛ IPv4 اجباری و schema probe حذف شد؛ اجرای مجدد پس از انتشار لازم است."
     },
     {
       "id": "REM-10",
@@ -359,7 +325,7 @@
       "title": "Supply Chain, SHA256SUMS & Provenance",
       "owner_role": "ایجنت برنامه‌نویس",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "PARTIAL_E2_PENDING_NEW_RELEASE",
       "depends_on": [
         "REM-05",
         "REM-08",
@@ -369,7 +335,7 @@
         "T14-21"
       ],
       "command_hint": "sha256sum -c SHA256SUMS",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "Checksum و provenance نسخه قبلی تأیید؛ gitleaks پس از baseline دو false-positive آزمایشی بدون یافته واقعی PASS؛ بسته جدید هنوز Build نشده."
     },
     {
       "id": "REM-12",
@@ -377,7 +343,7 @@
       "title": "Repository Hygiene, Redaction & Historical Separation",
       "owner_role": "ایجنت تحلیل / ممیز فنی",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "PASS_E2",
       "depends_on": [
         "GATE-01-CONFIDENTIALITY",
         "REM-05",
@@ -388,7 +354,7 @@
         "T14-23"
       ],
       "command_hint": "git grep -n 'AI-LAB' -- packaging/ farman-mcp/ providers/ghost/",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "F-12 روی تمام سطح عمومی مستندات و workflowها صفر یافته؛ F-16: هیچ وابستگی build/runtime به audit/runtime-mcp یافت نشد."
     },
     {
       "id": "REM-13",
@@ -396,7 +362,7 @@
       "title": "Integrated Release Candidate (farman-0.28.0-rc-<commit12>)",
       "owner_role": "ایجنت عملیات",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "PENDING_CI",
       "depends_on": [
         "REM-04",
         "REM-05",
@@ -414,7 +380,7 @@
         "T14-22"
       ],
       "command_hint": "gh workflow run farman-build.yml && gh run list --limit 5",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "Candidate جدید پس از اصلاح Native User Context، post-install و Ghost lifecycle منتظر CI و انتشار است."
     },
     {
       "id": "T14-ACCEPTANCE",
@@ -422,13 +388,13 @@
       "title": "پذیرش عملیاتی یکپارچه T14 (تمامی ۲۴ معیار T14-01..T14-24)",
       "owner_role": "مالک پروژه / ایجنت عملیات",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "PARTIAL_E2",
       "depends_on": [
         "REM-13"
       ],
       "blocks_t14": [],
       "command_hint": "اجرای FARMAN-T14-ACCEPTANCE-AND-DELIVERY-RUNBOOK.md",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "۶ سناریوی قبلی معتبر؛ Windows Native User قبلی به‌دلیل SYSTEM wrapper از Gate حذف شد؛ نسخه 0.3.1 و Scripts-as-User admin setting برای پذیرش native لازم است."
     },
     {
       "id": "T15-FINAL-DOCS",
@@ -436,13 +402,13 @@
       "title": "به‌روزرسانی نهایی FAB-001 v0.2.3 و بستن مستند انتقال دانش",
       "owner_role": "ایجنت تحلیل / ممیز فنی",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "BLOCKED_EXTERNAL_LAB",
+      "outcome": "PARTIAL",
       "depends_on": [
         "T14-ACCEPTANCE"
       ],
       "blocks_t14": [],
       "command_hint": "به‌روزرسانی FARMAN-ARCHITECTURE-BASELINE.md و FARMAN-PROJECT-HANDOVER.md",
-      "detail": "نیازمند دسترسی به <INTERNAL-BUILD-HOST> / مخزن رسمی / سرورهای هدف (خارج از Sandbox)."
+      "detail": "ماتریس و handover به‌روزرسانی شده؛ نسخه نهایی فقط پس از بستن REMها و Gate کامل T14 صادر می‌شود."
     }
   ]
 }

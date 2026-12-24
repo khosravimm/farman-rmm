@@ -1,6 +1,6 @@
 # Deployed MCP audit snapshot (frozen historical record)
 
-LAB-RMMZit `/opt/farman-mcp`, task 756/run 721, 2026-12-24.
+Farman Server `/opt/farman-mcp`, task 756/run 721, 2026-12-24.
 This directory is a **frozen historical audit snapshot** and is NOT used for builds or installation.
 
 The canonical active MCP product source, systemd unit, reproducible requirements, and installer live in:

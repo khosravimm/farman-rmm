@@ -113,7 +113,9 @@ try {
     $zip = Join-Path $stage $a.filename
     if ([string]::IsNullOrWhiteSpace($env:GHOST_PACKAGE_BASE_URL)) { throw 'Central package bank URL required' }
     if (-not $env:GHOST_PACKAGE_BASE_URL.StartsWith('https://')) { throw 'GHOST_PACKAGE_BASE_URL must be an HTTPS URL' }
-    Invoke-WebRequest -UseBasicParsing -Uri "$($env:GHOST_PACKAGE_BASE_URL.TrimEnd('/'))/$v/$($a.filename)" -OutFile $zip
+    $curl = Get-Command curl.exe -ErrorAction Stop
+    & $curl.Source -4 --fail --location --retry 2 --output $zip "$($env:GHOST_PACKAGE_BASE_URL.TrimEnd('/'))/$v/$($a.filename)"
+    if ($LASTEXITCODE -ne 0) { throw "Ghost package download failed (curl exit $LASTEXITCODE)" }
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant() -ne $expectedSha) { throw 'SHA256 mismatch' }
     Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $stage 'unpack')
 

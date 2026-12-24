@@ -14,26 +14,32 @@
       "phase": "P0-AUDIT",
       "title": "ممیزی ساختاری سند انتقال دانش و نگاشت REM/T14",
       "owner_role": "ایجنت تحلیل / ممیز فنی",
-      "status": "READY",
+      "status": "PASS",
       "execution_mode": "LOCAL_AUDIT",
       "depends_on": [],
       "blocks_t14": [],
       "evidence_level_required": "E0",
       "acceptance_criteria": "تمام شناسه‌های REM-01..REM-13 و T14-01..T14-24 در سند موجود، هش و Commit مبنا معتبر و هشدار محرمانگی F-12 درج شده باشد.",
-      "command_hint": "python3 farman_pipeline.py --mode audit"
+      "command_hint": "python3 farman_pipeline.py --mode audit",
+      "status_detail": "ساختار سند، نگاشت REM/T14 و فرمت Commit/SHA256 بررسی شد."
     },
     {
       "id": "GATE-01-CONFIDENTIALITY",
       "phase": "P0-AUDIT",
       "title": "اسکن محرمانگی و اقلام حساس آزمایشگاهی (F-12)",
       "owner_role": "ایجنت تحلیل / ممیز فنی",
-      "status": "READY",
+      "status": "PASS_E2",
       "execution_mode": "LOCAL_AUDIT",
-      "depends_on": ["GATE-00-DOC-AUDIT"],
-      "blocks_t14": ["T14-22"],
+      "depends_on": [
+        "GATE-00-DOC-AUDIT"
+      ],
+      "blocks_t14": [
+        "T14-22"
+      ],
       "evidence_level_required": "E0",
       "acceptance_criteria": "شناسایی دقیق نام‌های آزمایشگاهی و مسیرهای حساس داخلی تا پیش از انتشار عمومی حذف یا Redact شوند.",
-      "command_hint": "بررسی بخش یافته‌های F-12 در FARMAN-PIPELINE-AUDIT.md"
+      "command_hint": "بررسی بخش یافته‌های F-12 در FARMAN-PIPELINE-AUDIT.md",
+      "status_detail": "اسکن F-12 روی README، FARMAN.md، تمام docs/audit و workflowها: صفر یافته؛ چهار آزمون اسکن موفق."
     },
     {
       "id": "REM-01",
@@ -43,7 +49,9 @@
       "status": "CI_PASS_BASELINE",
       "execution_mode": "LOCAL_AUDIT",
       "depends_on": [],
-      "blocks_t14": ["T14-09"],
+      "blocks_t14": [
+        "T14-09"
+      ],
       "evidence_level_required": "E1",
       "acceptance_criteria": "Run 51478926667 سبز است؛ نیاز به راستی‌آزمایی در T14-09 دارد.",
       "command_hint": "gh run view 51478926667"
@@ -66,195 +74,304 @@
       "phase": "P1-DECISION",
       "title": "Dedicated Signing Key (تعویق مصوب مالک)",
       "owner_role": "مالک پروژه",
-      "status": "DEFERRED_BY_OWNER",
+      "status": "OWNER_APPROVED_SIMPLE_ED25519_PENDING_SECRET",
       "execution_mode": "OWNER_DECISION",
-      "depends_on": ["GATE-00-DOC-AUDIT"],
+      "depends_on": [
+        "GATE-00-DOC-AUDIT"
+      ],
       "blocks_t14": [],
       "evidence_level_required": "E0",
       "acceptance_criteria": "تعویق‌شده تا تصمیم مجدد مالک درباره REM-04 و کلید اختصاصی امضا.",
-      "command_hint": "تصمیم صریح مالک پیش از هر تغییر در TrustedKeys"
+      "command_hint": "تصمیم صریح مالک پیش از هر تغییر در TrustedKeys",
+      "status_detail": "مالک امضای ساده Ed25519 با relsign را برای RC تأیید کرده است؛ secret انتشار FARMAN_RELEASE_KEY هنوز در مخزن موجود نیست. Candidate unsigned فقط با انتخاب صریح نصب می‌شود."
     },
     {
       "id": "GATE-02-REPO-SYNC",
       "phase": "P1-PREP",
       "title": "همگام‌سازی مخزن رسمی و بررسی فیلتر paths در Workflowها",
       "owner_role": "ایجنت عملیات",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "PASS_E2",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["GATE-00-DOC-AUDIT"],
-      "blocks_t14": ["T14-21", "T14-23"],
+      "depends_on": [
+        "GATE-00-DOC-AUDIT"
+      ],
+      "blocks_t14": [
+        "T14-21",
+        "T14-23"
+      ],
       "evidence_level_required": "E2",
       "acceptance_criteria": "تأیید استقرار روی Commit b794667 و بررسی علت عدم اجرای Farman Build روی b794667 (در مقایسه با 7dffe31).",
-      "command_hint": "git fetch origin main && git rev-parse HEAD && git diff --stat 2c09c0cd5e6d4c442566b0bc225031e0917bd413 HEAD"
+      "command_hint": "git fetch origin main && git rev-parse HEAD && git diff --stat 2c09c0cd5e6d4c442566b0bc225031e0917bd413 HEAD",
+      "status_detail": "شاخه main، Commit محلی و Remote منطبق؛ Working Tree پاک پس از انتشار."
     },
     {
       "id": "DELIVERY-001-VERIFY",
       "phase": "P1-PREP",
       "title": "راستی‌آزمایی SHA256 و ممیزی بسته FRM-PRODUCT-DELIVERY-001",
       "owner_role": "ایجنت تحلیل / ممیز فنی",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "BLOCKED_ARTIFACT_UNAVAILABLE",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["GATE-02-REPO-SYNC"],
-      "blocks_t14": ["T14-10", "T14-16", "T14-20"],
+      "depends_on": [
+        "GATE-02-REPO-SYNC"
+      ],
+      "blocks_t14": [
+        "T14-10",
+        "T14-16",
+        "T14-20"
+      ],
       "evidence_level_required": "E1",
       "acceptance_criteria": "تطابق SHA256 با b52085e1d3d1824530a289a0817814bef2da8445660aad361f0d831bd7a0da6a و بررسی خط‌به‌خط دو Patch و register_transport_auto_wire.py روی شاخه مجزا.",
-      "command_hint": "sha256sum FRM-PRODUCT-DELIVERY-001.tar.gz && tar -tzf FRM-PRODUCT-DELIVERY-001.tar.gz"
+      "command_hint": "sha256sum FRM-PRODUCT-DELIVERY-001.tar.gz && tar -tzf FRM-PRODUCT-DELIVERY-001.tar.gz",
+      "status_detail": "بسته DELIVERY-001 در Library، workspace ساخت، شاخه‌ها و PRهای مخزن یافت نشد. پیاده‌سازی فعلی مستقل بررسی شده، اما اصالت و محتوای بسته تحویلی قابل تأیید نیست."
     },
     {
       "id": "REM-04",
       "phase": "P2-DECISION-FIX",
       "title": "Native Upgrade & Brand Preservation (تنش با Ed25519)",
       "owner_role": "مالک پروژه",
-      "status": "AWAITING_OWNER_DECISION",
+      "status": "IMPLEMENTED_HOOK_PENDING_SIGNED_NATIVE_UPDATE",
       "execution_mode": "OWNER_DECISION",
-      "depends_on": ["GATE-02-REPO-SYNC"],
-      "blocks_t14": ["T14-02", "T14-13", "T14-14", "T14-24"],
+      "depends_on": [
+        "GATE-02-REPO-SYNC"
+      ],
+      "blocks_t14": [
+        "T14-02",
+        "T14-13",
+        "T14-14",
+        "T14-24"
+      ],
       "evidence_level_required": "E2",
       "acceptance_criteria": "انتخاب یکی از ۳ گزینه: (۱) جداسازی لایه برند از باینری، (۲) Hook پس از ارتقای بومی، یا (۳) بازنگری در REM-03.",
-      "command_hint": "ثبت تصمیم رسمی مالک پیش از پیاده‌سازی در Native UI Upgrade"
+      "command_hint": "ثبت تصمیم رسمی مالک پیش از پیاده‌سازی در Native UI Upgrade",
+      "status_detail": "Hook ارتقای Native برای حفظ Ghost و MCP در بسته DEB/RPM و نسخه MCP bundle در سورس پیاده‌سازی شده؛ آزمون UI Upgrade به‌دلیل نبود کلید امضای Farman و نسخه signed جدید هنوز انجام نشده."
     },
     {
       "id": "REM-08",
       "phase": "P2-FIX",
       "title": "Windows Transport Separation, ACL & active-version.txt",
       "owner_role": "ایجنت برنامه‌نویس",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "PASS_E2",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["DELIVERY-001-VERIFY"],
-      "blocks_t14": ["T14-10", "T14-16"],
+      "depends_on": [
+        "DELIVERY-001-VERIFY"
+      ],
+      "blocks_t14": [
+        "T14-10",
+        "T14-16"
+      ],
       "evidence_level_required": "E2",
       "acceptance_criteria": "اعمال Patch 0001، اتصال register-transport.ps1 به چرخه نصب، اصلاح ACL و تضمین نوشتن active-version.txt و پاس شدن تست واحد.",
-      "command_hint": "python3 -m unittest discover -s providers/ghost/tests -v"
+      "command_hint": "python3 -m unittest discover -s providers/ghost/tests -v",
+      "status_detail": "Ghost Windows/Linux، active-version، transport task و ACLها روی میزبان‌های واقعی بررسی شدند؛ Ghost MCP System/User روی Windows و Linux اجرا شد."
     },
     {
       "id": "REM-05",
       "phase": "P2-FIX",
       "title": "Installer Safety, Deferred Env & DB-Safe Rollback",
       "owner_role": "ایجنت برنامه‌نویس",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "PARTIAL_E2",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["DELIVERY-001-VERIFY"],
-      "blocks_t14": ["T14-01", "T14-03", "T14-13", "T14-15", "T14-17", "T14-18", "T14-20", "T14-24"],
+      "depends_on": [
+        "DELIVERY-001-VERIFY"
+      ],
+      "blocks_t14": [
+        "T14-01",
+        "T14-03",
+        "T14-13",
+        "T14-15",
+        "T14-17",
+        "T14-18",
+        "T14-20",
+        "T14-24"
+      ],
       "evidence_level_required": "E2",
       "acceptance_criteria": "اعمال Patch 0002، جلوگیری از Rollback ناسازگار پس از Migration دیتابیس و آزمون bash -n و محیط ایزوله.",
-      "command_hint": "bash -n packaging/install.sh && bash -n providers/ghost/post-install.sh"
+      "command_hint": "bash -n packaging/install.sh && bash -n providers/ghost/post-install.sh",
+      "status_detail": "Repair واقعی موفق؛ بکاپ PostgreSQL و SQLite integrity تأیید شده؛ restore واقعی/rollback پس از migration هنوز آزمون نشده."
     },
     {
       "id": "REM-06",
       "phase": "P2-FIX",
       "title": "MCP Compatibility & Native API Integration",
       "owner_role": "ایجنت برنامه‌نویس",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "FIXED_IN_SOURCE_PENDING_CI_DEPLOYMENT",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["GATE-02-REPO-SYNC"],
-      "blocks_t14": ["T14-03", "T14-04", "T14-06", "T14-11", "T14-15"],
+      "depends_on": [
+        "GATE-02-REPO-SYNC"
+      ],
+      "blocks_t14": [
+        "T14-03",
+        "T14-04",
+        "T14-06",
+        "T14-11",
+        "T14-15"
+      ],
       "evidence_level_required": "E2",
       "acceptance_criteria": "احراز پورت و متغیرهای farman-mcp.env.example، اتصال واقعی MCP Client و اجرای موفق farman_list_devices / farman_submit_script.",
-      "command_hint": "python3 -m unittest discover -s farman-mcp/tests -v"
+      "command_hint": "python3 -m unittest discover -s farman-mcp/tests -v",
+      "status_detail": "Windows User Context اکنون به RMMZit run_as=user native سپرده می‌شود؛ Linux از runuser استفاده می‌کند؛ سازگاری صف قدیمی حفظ شده؛ نسخه MCP 0.3.1 هنوز در CI/استقرار نهایی است."
     },
     {
       "id": "REM-07",
       "phase": "P2-FIX",
       "title": "Per-Lane Sequence, Idempotency & Restart Recovery",
       "owner_role": "ایجنت برنامه‌نویس",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "PARTIAL_E2_LIVE_RESTART_PENDING",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["REM-06"],
-      "blocks_t14": ["T14-19"],
+      "depends_on": [
+        "REM-06"
+      ],
+      "blocks_t14": [
+        "T14-19"
+      ],
       "evidence_level_required": "E2",
       "acceptance_criteria": "آزمون عدم انسداد صف (Head-of-Line Blocking)، Idempotency و تطبیق وضعیت در farman_task_reconcile.py پس از Restart سرویس.",
-      "command_hint": "اجرای آزمون Restart/Recovery روی محیط آزمایشی"
+      "command_hint": "اجرای آزمون Restart/Recovery روی محیط آزمایشی",
+      "status_detail": "آزمون‌های صف، ترتیب lane، idempotency و سازگاری payload قدیمی در سورس وجود دارند؛ آزمون restart/recovery زنده پس از استقرار 0.3.1 باقی است."
     },
     {
       "id": "REM-11",
       "phase": "P2-FIX",
       "title": "OAuth / Logto Compatibility",
       "owner_role": "ایجنت عملیات",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "PARTIAL_E2",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["REM-06"],
-      "blocks_t14": ["T14-05"],
+      "depends_on": [
+        "REM-06"
+      ],
+      "blocks_t14": [
+        "T14-05"
+      ],
       "evidence_level_required": "E2",
       "acceptance_criteria": "پذیرش توکن معتبر Logto و رد قطعی توکن نامعتبر/منقضی در farman_token_verifier.py.",
-      "command_hint": "تست اتصال با توکن معتبر و نامعتبر روی endpoint سرویس MCP"
+      "command_hint": "تست اتصال با توکن معتبر و نامعتبر روی endpoint سرویس MCP",
+      "status_detail": "اتصال OAuth احراز‌شده موفق و درخواست بدون/با Bearer نامعتبر 401؛ آزمون مستقل token expiry/claims و Logto step-up کامل نشده."
     },
     {
       "id": "REM-09",
       "phase": "P2-FIX",
       "title": "Automatic Patcher & 4 Native Scripts Operational Check",
       "owner_role": "ایجنت عملیات",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "FIXED_IN_SOURCE_PENDING_SCHEDULE_REVALIDATION",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["REM-05", "REM-08"],
-      "blocks_t14": ["T14-07", "T14-08", "T14-09", "T14-11", "T14-12", "T14-16", "T14-18"],
+      "depends_on": [
+        "REM-05",
+        "REM-08"
+      ],
+      "blocks_t14": [
+        "T14-07",
+        "T14-08",
+        "T14-09",
+        "T14-11",
+        "T14-12",
+        "T14-16",
+        "T14-18"
+      ],
       "evidence_level_required": "E2",
       "acceptance_criteria": "اجرای خودکار Patcher در نصب/ارتقا، ثبت ۴ اسکریپت بومی و Scheduleها و بررسی ریسک تراکنش مستقیم PostgreSQL.",
-      "command_hint": "بررسی /var/log/farman-ghost-patcher.log و اجرای Native Scheduler"
+      "command_hint": "بررسی /var/log/farman-ghost-patcher.log و اجرای Native Scheduler",
+      "status_detail": "چهار اسکریپت Native و ۷۶ زمان‌بندی ثبت شده‌اند؛ خطاهای Ensure Linux از تلاش IPv6 غیرقابل‌دسترسی و خطاهای Windows از tools/list غیرضروری در SYSTEM context بود؛ IPv4 اجباری و schema probe حذف شد؛ اجرای مجدد پس از انتشار لازم است."
     },
     {
       "id": "REM-10",
       "phase": "P3-RELEASE",
       "title": "Supply Chain, SHA256SUMS & Provenance",
       "owner_role": "ایجنت برنامه‌نویس",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "PARTIAL_E2_PENDING_NEW_RELEASE",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["REM-05", "REM-08", "REM-09"],
-      "blocks_t14": ["T14-21"],
+      "depends_on": [
+        "REM-05",
+        "REM-08",
+        "REM-09"
+      ],
+      "blocks_t14": [
+        "T14-21"
+      ],
       "evidence_level_required": "E2",
       "acceptance_criteria": "اعتبارسنجی SHA256SUMS، COMPONENTS.json، SOURCE_COMMIT و مجوزها در Artifactهای خروجی CI.",
-      "command_hint": "sha256sum -c SHA256SUMS"
+      "command_hint": "sha256sum -c SHA256SUMS",
+      "status_detail": "Checksum و provenance نسخه قبلی تأیید؛ gitleaks پس از baseline دو false-positive آزمایشی بدون یافته واقعی PASS؛ بسته جدید هنوز Build نشده."
     },
     {
       "id": "REM-12",
       "phase": "P3-DOCS-CLEANUP",
       "title": "Repository Hygiene, Redaction & Historical Separation",
       "owner_role": "ایجنت تحلیل / ممیز فنی",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "PASS_E2",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["GATE-01-CONFIDENTIALITY", "REM-05", "REM-08"],
-      "blocks_t14": ["T14-22", "T14-23"],
+      "depends_on": [
+        "GATE-01-CONFIDENTIALITY",
+        "REM-05",
+        "REM-08"
+      ],
+      "blocks_t14": [
+        "T14-22",
+        "T14-23"
+      ],
       "evidence_level_required": "E1",
-      "acceptance_criteria": "حذف وابستگی به D:\\AI-LAB، عدم استفاده از audit/runtime-mcp در Build و اصلاح موارد F-12 / F-16.",
-      "command_hint": "git grep -n 'AI-LAB' -- packaging/ farman-mcp/ providers/ghost/"
+      "acceptance_criteria": "حذف وابستگی به INTERNAL_LAB_ARCHIVE، عدم استفاده از audit/runtime-mcp در Build و اصلاح موارد F-12 / F-16.",
+      "command_hint": "git grep -n 'AI-LAB' -- packaging/ farman-mcp/ providers/ghost/",
+      "status_detail": "F-12 روی تمام سطح عمومی مستندات و workflowها صفر یافته؛ F-16: هیچ وابستگی build/runtime به audit/runtime-mcp یافت نشد."
     },
     {
       "id": "REM-13",
       "phase": "P3-RELEASE",
       "title": "Integrated Release Candidate (farman-0.28.0-rc-<commit12>)",
       "owner_role": "ایجنت عملیات",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "PENDING_CI",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["REM-04", "REM-05", "REM-06", "REM-07", "REM-08", "REM-09", "REM-10", "REM-11", "REM-12"],
-      "blocks_t14": ["T14-01", "T14-21", "T14-22"],
+      "depends_on": [
+        "REM-04",
+        "REM-05",
+        "REM-06",
+        "REM-07",
+        "REM-08",
+        "REM-09",
+        "REM-10",
+        "REM-11",
+        "REM-12"
+      ],
+      "blocks_t14": [
+        "T14-01",
+        "T14-21",
+        "T14-22"
+      ],
       "evidence_level_required": "E2",
       "acceptance_criteria": "انتشار یک Candidate یکپارچه دارای باینری برنددار، DEB/RPM، MCP 0.3.0 و Ghost 1.2.0 همراه با پاس شدن Security/Scorecard/Build.",
-      "command_hint": "gh workflow run farman-build.yml && gh run list --limit 5"
+      "command_hint": "gh workflow run farman-build.yml && gh run list --limit 5",
+      "status_detail": "Candidate جدید پس از اصلاح Native User Context، post-install و Ghost lifecycle منتظر CI و انتشار است."
     },
     {
       "id": "T14-ACCEPTANCE",
       "phase": "P4-GATE",
       "title": "پذیرش عملیاتی یکپارچه T14 (تمامی ۲۴ معیار T14-01..T14-24)",
       "owner_role": "مالک پروژه / ایجنت عملیات",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "PARTIAL_E2",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["REM-13"],
+      "depends_on": [
+        "REM-13"
+      ],
       "blocks_t14": [],
       "evidence_level_required": "E3",
       "acceptance_criteria": "جمع‌آوری شواهد واقعی E2/E3 روی تمام ۲۴ معیار بخش ۱۷ در محیط ایزوله و تأیید نهایی مالک.",
-      "command_hint": "اجرای FARMAN-T14-ACCEPTANCE-AND-DELIVERY-RUNBOOK.md"
+      "command_hint": "اجرای FARMAN-T14-ACCEPTANCE-AND-DELIVERY-RUNBOOK.md",
+      "status_detail": "۶ سناریوی قبلی معتبر؛ Windows Native User قبلی به‌دلیل SYSTEM wrapper از Gate حذف شد؛ نسخه 0.3.1 و Scripts-as-User admin setting برای پذیرش native لازم است."
     },
     {
       "id": "T15-FINAL-DOCS",
       "phase": "P5-CLOSURE",
       "title": "به‌روزرسانی نهایی FAB-001 v0.2.3 و بستن مستند انتقال دانش",
       "owner_role": "ایجنت تحلیل / ممیز فنی",
-      "status": "BLOCKED_EXTERNAL_LAB",
+      "status": "PARTIAL",
       "execution_mode": "LAB_REQUIRED",
-      "depends_on": ["T14-ACCEPTANCE"],
+      "depends_on": [
+        "T14-ACCEPTANCE"
+      ],
       "blocks_t14": [],
       "evidence_level_required": "E0",
       "acceptance_criteria": "تفکیک کامل Historical / Current / Target State در FAB-001 و انتشار نسخه نهایی بدون اطلاعات حساس آزمایشگاهی.",
-      "command_hint": "به‌روزرسانی FARMAN-ARCHITECTURE-BASELINE.md و FARMAN-PROJECT-HANDOVER.md"
+      "command_hint": "به‌روزرسانی FARMAN-ARCHITECTURE-BASELINE.md و FARMAN-PROJECT-HANDOVER.md",
+      "status_detail": "ماتریس و handover به‌روزرسانی شده؛ نسخه نهایی فقط پس از بستن REMها و Gate کامل T14 صادر می‌شود."
     }
   ]
 }

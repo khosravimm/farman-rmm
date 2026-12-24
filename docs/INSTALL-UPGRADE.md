@@ -45,7 +45,7 @@ curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packagin
   --mcp-allowed-origins "https://mcp.example.com" \
   --rmmzit-token-file /path/to/rmmzit-api-token
 ```
-- **توجه:** در نصب تازه، تا زمانی که توکن API از کنسول RMMZit ساخته و فایل `/etc/farman-mcp/rmmzit-token` و `/etc/farman-mcp/farman-mcp.env` تکمیل نشده باشد، `install-mcp.sh` فایل‌ها را می‌ریزد ولی سرویس `farman-mcp.service` را start نمی‌کند و خلاصه نصب صریحاً وضعیت واقعی را اعلام می‌کند.
+- **توجه:** در نصب تازه، تا زمانی که توکن API از کنسول RMMZit ساخته و فایل `MCP_API_TOKEN_FILE` و `MCP_ENV_FILE` تکمیل نشده باشد، `install-mcp.sh` فایل‌ها را می‌ریزد ولی سرویس `farman-mcp.service` را start نمی‌کند و خلاصه نصب صریحاً وضعیت واقعی را اعلام می‌کند.
 - برای انتخاب نسخه خاص: `--farman-release <TAG>`.
 - برای استفاده از PostgreSQL خارجی: `--db postgres://user:pass@host:5432/dbname?sslmode=require`.
 - برای رد کردن Ghost: `--skip-ghost`.
@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packagin
   --allow-unsigned-candidate \
   --farman-release <TAG>
 ```
-- تنظیمات `/etc/rmmzit/server.env`، پایگاه داده PostgreSQL، کاربران، Agentهای ثبت‌شده، `/etc/farman-mcp/farman-mcp.env`، `/var/lib/farman-mcp/state.db` و برند `Farman` حفظ می‌شوند.
+- تنظیمات `SERVER_ENV_FILE`، پایگاه داده PostgreSQL، کاربران، Agentهای ثبت‌شده، `MCP_ENV_FILE`، `MCP_STATE_DATABASE` و برند `Farman` حفظ می‌شوند.
 - `server-postinstall.sh` (در ارتقای بسته) یا `install.sh` Patcher گوست را به‌صورت خودکار با `flock` اجرا می‌کند.
 
 ### ۴.۲. تعمیر هم‌نسخه (Same-version Repair)
@@ -80,7 +80,7 @@ curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packagin
 - قبل از دانلود، نسخه و SHA256 محلی بررسی می‌شود (عدم دانلود تکراری ساعتی).
 
 ### ویندوز (اجرای خودکار توسط Native Script `Farman Ghost Ensure Windows`)
-- مسیر نصب پیش‌فرض: `C:\ProgramData\Farman\Ghost` (قابل تغییر با `FARMAN_GHOST_ROOT` — بدون وابستگی به `D:\AI-LAB`).
+- مسیر نصب پیش‌فرض: `C:\ProgramData\Farman\Ghost` (قابل تغییر با `FARMAN_GHOST_ROOT` — بدون وابستگی به `INTERNAL_LAB_ARCHIVE`).
 - ACL مسیر `bin\` و `invoke.ps1` با `icacls` به `SYSTEM` و `Administrators` محدود می‌شود.
 - برای ثبت Task تعاملی (`Farman-Ghost-MCP-Invoke`) روی میزبان ویندوزی که کاربر تعاملی دارد:
 ```powershell
@@ -143,9 +143,9 @@ curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packagin
 
 1. دریافت Release جدید از `https://github.com/khosravimm/farman-rmm/releases`.
 2. اعتبارسنجی یکپارچگی: `sha256sum -c SHA256SUMS` (و `relsign verify` در صورت فعال بودن امضا).
-3. تهیه پشتیبان: `pg_dump -Fc` از دیتابیس RMMZit + کپی `/usr/bin/rmmzit-server`, `/etc/rmmzit/server.env`, `/etc/farman-mcp/`, `/var/lib/farman-mcp/state.db`.
+3. تهیه پشتیبان: `pg_dump -Fc` از دیتابیس RMMZit + کپی `/usr/bin/rmmzit-server`, `SERVER_ENV_FILE`, `/etc/farman-mcp/`, `MCP_STATE_DATABASE`.
 4. اجرای نصب تازه یا ارتقا با `packaging/install.sh` مطابق بخش ۳ یا ۴.
-5. تکمیل/تأیید `/etc/farman-mcp/farman-mcp.env` (شامل تنظیمات Logto و در صورت نیاز `FARMAN_GHOST_LINUX_PREFIX=lab_gitlab_` برای سازگاری با کلاینت‌های قدیمی) و `/etc/farman-mcp/rmmzit-token`.
+5. تکمیل/تأیید `MCP_ENV_FILE` (شامل تنظیمات Logto و در صورت نیاز `FARMAN_GHOST_LINUX_PREFIX=lab_gitlab_` برای سازگاری با کلاینت‌های قدیمی) و `MCP_API_TOKEN_FILE`.
 6. تأیید `Farman Ghost Ensure Linux/Windows` و اجرای `register-transport.ps1` روی میزبان‌های ویندوز تعاملی.
 7. اجرای آزمون‌های T14-01 تا T14-24 و ثبت خروجی/شناسه Runها.
 8. در صورت بروز خطا: اجرای Rollback مطابق بخش ۶.
