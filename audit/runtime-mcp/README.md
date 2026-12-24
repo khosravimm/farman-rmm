@@ -1,3 +1,10 @@
-# Deployed MCP audit snapshot
+# Deployed MCP audit snapshot (frozen historical record)
 
-LAB-RMMZit /opt/farman-mcp, task 756/run 721, 2026-12-24. Nine deployed Python sources for independent review; not a second implementation or installer. No credential files or database included. Compare Ghost files with canonical providers/ghost. Installer and dependency lock remain open. See FAB-001.
+LAB-RMMZit `/opt/farman-mcp`, task 756/run 721, 2026-12-24.
+This directory is a **frozen historical audit snapshot** and is NOT used for builds or installation.
+
+The canonical active MCP product source, systemd unit, reproducible requirements, and installer live in:
+
+- [`farman-mcp/`](../../farman-mcp/)
+
+Do not edit files in `audit/runtime-mcp/` for product changes; edit `farman-mcp/` (and `providers/ghost/` for Ghost components). No credential files or databases are stored here. See `docs/FARMAN-ARCHITECTURE-BASELINE.md` (FAB-001).

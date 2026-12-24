@@ -1,0 +1,25 @@
+[Unit]
+Description=Farman MCP Controller (Streamable HTTP + OAuth)
+Wants=network-online.target rmmzit-server.service
+After=network-online.target rmmzit-server.service
+
+[Service]
+Type=simple
+User=farman-mcp
+Group=farman-mcp
+WorkingDirectory=/opt/farman-mcp
+EnvironmentFile=/etc/farman-mcp/farman-mcp.env
+LoadCredential=rmmzit-token:/etc/farman-mcp/rmmzit-token
+StateDirectory=farman-mcp
+StateDirectoryMode=0700
+ExecStart=/opt/farman-mcp/venv/bin/python /opt/farman-mcp/farman-controller.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/farman-mcp
+
+[Install]
+WantedBy=multi-user.target
