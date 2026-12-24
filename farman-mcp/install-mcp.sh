@@ -79,6 +79,7 @@ if [[ -f "$ROOT/farman-controller.py" || -f "/etc/systemd/system/${SERVICE}.serv
     [[ -f "$ROOT/$f" ]] && cp -a "$ROOT/$f" "$BACKUP/"
   done
   [[ -f "$ROOT/skills/manifest.json" ]] && cp -a "$ROOT/skills/manifest.json" "$BACKUP/"
+  [[ -d "$ROOT/skills/farman-native" ]] && cp -a "$ROOT/skills/farman-native" "$BACKUP/skills-farman-native"
   [[ -f "$ETC_DIR/farman-mcp.env" ]] && cp -a "$ETC_DIR/farman-mcp.env" "$BACKUP/farman-mcp.env"
   [[ -f "/etc/systemd/system/${SERVICE}.service" ]] && cp -a "/etc/systemd/system/${SERVICE}.service" "$BACKUP/${SERVICE}.service"
 fi
@@ -90,6 +91,12 @@ rollback() {
       [[ -f "$BACKUP/$f" ]] && cp -a "$BACKUP/$f" "$ROOT/$f"
     done
     [[ -f "$BACKUP/manifest.json" ]] && cp -a "$BACKUP/manifest.json" "$ROOT/skills/manifest.json"
+    if [[ -d "$BACKUP/skills-farman-native" ]]; then
+      rm -rf "$ROOT/skills/farman-native"
+      cp -a "$BACKUP/skills-farman-native" "$ROOT/skills/farman-native"
+    elif [[ "$WAS_INSTALLED" == "1" ]]; then
+      rm -rf "$ROOT/skills/farman-native"
+    fi
     [[ -f "$BACKUP/farman-mcp.env" ]] && cp -a "$BACKUP/farman-mcp.env" "$ETC_DIR/farman-mcp.env"
     [[ -f "$BACKUP/${SERVICE}.service" ]] && cp -a "$BACKUP/${SERVICE}.service" "/etc/systemd/system/${SERVICE}.service"
     systemctl daemon-reload >/dev/null 2>&1 || true
