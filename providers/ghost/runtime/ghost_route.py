@@ -7,6 +7,7 @@ Improvements (WP-09 / C-F08 / C-F12 / C-F14):
   concurrent calls never overwrite each other's request/call files.
 - Bounds polling by timeout and includes 'refused' in terminal job states.
 - Preserves native Ghost tool schemas and CallToolResult output types.
+- Supports optional Dual Execution Context ('system' | 'user') and target_user.
 """
 import asyncio
 import base64
@@ -88,12 +89,75 @@ def build_windows_script(transport_dir: str, task_name: str, req_b64: str, req_i
     )
 
 
-def build_linux_script(linux_bin: str, payload_b64: str) -> str:
+def build_windows_system_script(win_root: str, req_b64: str) -> str:
+    """Build PowerShell script invoking active ghost-mcp.exe directly under SYSTEM over stdio."""
+    safe_root = _ps_quote(win_root.rstrip("\\/"))
+    return (
+        "$ErrorActionPreference='Stop'\n"
+        f"$root='{safe_root}'\n"
+        "$exe=Join-Path $root 'bin\\ghost-mcp.exe'\n"
+        "if(-not (Test-Path -LiteralPath $exe)){\n"
+        "  $verFile=Join-Path $root 'active-version.txt'\n"
+        "  if(Test-Path -LiteralPath $verFile){\n"
+        "    $ver=(Get-Content -LiteralPath $verFile -Raw -Encoding UTF8).Trim()\n"
+        "    if($ver -match '^\\d+\\.\\d+\\.\\d+$'){\n"
+        "      $candidate=Join-Path $root \"$ver\\bin\\ghost-mcp.exe\"\n"
+        "      if(Test-Path -LiteralPath $candidate){ $exe=$candidate }\n"
+        "    } else {\n"
+        "      throw \"Invalid active-version.txt value: $ver\"\n"
+        "    }\n"
+        "  }\n"
+        "}\n"
+        "if(-not (Test-Path -LiteralPath $exe)){\n"
+        "  throw \"ghost-mcp.exe not found under $root\"\n"
+        "}\n"
+        "$psi=New-Object Diagnostics.ProcessStartInfo\n"
+        "$psi.FileName=$exe\n"
+        "$psi.UseShellExecute=$false\n"
+        "$psi.RedirectStandardInput=$true\n"
+        "$psi.RedirectStandardOutput=$true\n"
+        "$psi.RedirectStandardError=$true\n"
+        "$psi.CreateNoWindow=$true\n"
+        "$p=New-Object Diagnostics.Process\n"
+        "$p.StartInfo=$psi\n"
+        "[void]$p.Start()\n"
+        "try {\n"
+        "  $init='{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"farman\",\"version\":\"1.2\"}}}'\n"
+        "  $notif='{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}'\n"
+        f"  $call=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{req_b64}'))\n"
+        "  $p.StandardInput.WriteLine($init); $p.StandardInput.Flush()\n"
+        "  while($true){\n"
+        "    $line=$p.StandardOutput.ReadLine()\n"
+        "    if($null -eq $line){ throw 'Ghost closed stdout during initialize' }\n"
+        "    $obj=$line | ConvertFrom-Json\n"
+        "    if($obj.id -eq 1){ break }\n"
+        "  }\n"
+        "  $p.StandardInput.WriteLine($notif); $p.StandardInput.Flush()\n"
+        "  $p.StandardInput.WriteLine($call); $p.StandardInput.Flush()\n"
+        "  $resp=$null\n"
+        "  while($true){\n"
+        "    $line=$p.StandardOutput.ReadLine()\n"
+        "    if($null -eq $line){ throw 'Ghost closed stdout waiting for response' }\n"
+        "    $obj=$line | ConvertFrom-Json\n"
+        "    if($obj.id -eq 2){ $resp=$obj; break }\n"
+        "  }\n"
+        "  @{tools=$resp} | ConvertTo-Json -Depth 100 -Compress\n"
+        "} finally {\n"
+        "  if(-not $p.HasExited){ $p.Kill() }\n"
+        "  $p.Dispose()\n"
+        "}\n"
+    )
+
+
+def build_linux_script(
+    linux_bin: str,
+    payload_b64: str,
+    execution_context: str = "system",
+    target_user: str | None = None,
+) -> str:
     """Build Bash wrapper invoking native Linux ghost-mcp over stdio."""
     safe_bin = json.dumps(linux_bin)
-    return (
-        "set -euo pipefail\n"
-        "python3 - <<'PY'\n"
+    py_body = (
         "import subprocess, json, base64\n"
         f"p = subprocess.Popen([{safe_bin}], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)\n"
         "try:\n"
@@ -115,7 +179,40 @@ def build_linux_script(linux_bin: str, payload_b64: str) -> str:
         "  p.terminate()\n"
         "  try: p.wait(timeout=5)\n"
         "  except subprocess.TimeoutExpired: p.kill()\n"
-        "PY\n"
+    )
+    if execution_context == "system" or not target_user:
+        return (
+            "set -euo pipefail\n"
+            "python3 - <<'PY'\n"
+            f"{py_body}"
+            "PY\n"
+        )
+    if execution_context != "user":
+        raise ValueError(f"Unsupported execution_context: {execution_context!r}")
+    user = str(target_user).strip()
+    if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user):
+        raise ValueError(f"Invalid Linux target_user: {target_user!r}")
+    py_b64 = base64.b64encode(py_body.encode("utf-8")).decode("ascii")
+    return (
+        "set -euo pipefail\n"
+        f"TARGET_USER='{user}'\n"
+        "USER_HOME=\"$(getent passwd \"$TARGET_USER\" | cut -d: -f6)\"\n"
+        "USER_UID=\"$(id -u \"$TARGET_USER\")\"\n"
+        "ENV_ARGS=(\n"
+        "  \"HOME=${USER_HOME:-/home/$TARGET_USER}\"\n"
+        "  \"USER=$TARGET_USER\"\n"
+        "  \"LOGNAME=$TARGET_USER\"\n"
+        "  \"XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$USER_UID}\"\n"
+        ")\n"
+        "for var in DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY DISPLAY XAUTHORITY; do\n"
+        "  if [ -n \"${!var:-}\" ]; then ENV_ARGS+=(\"$var=${!var}\"); fi\n"
+        "done\n"
+        f"PY_CMD=\"python3 -c \\\"import base64; exec(base64.b64decode('{py_b64}').decode('utf-8'))\\\"\"\n"
+        "if command -v runuser >/dev/null 2>&1; then\n"
+        "  runuser -u \"$TARGET_USER\" -- env \"${ENV_ARGS[@]}\" sh -c \"$PY_CMD\"\n"
+        "else\n"
+        "  su -s /bin/sh \"$TARGET_USER\" -c \"env $(printf '%q ' \"${ENV_ARGS[@]}\") $PY_CMD\"\n"
+        "fi\n"
     )
 
 
@@ -155,7 +252,7 @@ def install(mcp, enqueue, status, result, root):
         raise TimeoutError(f"Ghost job {job_id} did not reach terminal state within {max_wait + 30}s")
 
     class Client:
-        async def request(self, method, params, target=None):
+        async def request(self, method, params, target=None, execution_context="user", target_user=None):
             if method == "tools/list":
                 return {"tools": schemas}
             chosen = default_win_device if target is None else target
@@ -165,7 +262,10 @@ def install(mcp, enqueue, status, result, root):
             req_b64 = base64.b64encode(
                 json.dumps({"jsonrpc": "2.0", "id": 2, "method": method, "params": params}, ensure_ascii=False).encode("utf-8")
             ).decode("ascii")
-            script = build_windows_script(_win_transport_dir(), task_name, req_b64, req_id, max(10, timeout - 15))
+            if execution_context == "system":
+                script = build_windows_system_script(win_root, req_b64)
+            else:
+                script = build_windows_script(_win_transport_dir(), task_name, req_b64, req_id, max(10, timeout - 15))
             # Unique idempotency key per distinct tool call prevents accidental replay of side-effectful calls.
             j = enqueue(chosen, "powershell", script, timeout, f"ghost-win-{req_id}")
             if j.get("error"):
@@ -184,14 +284,14 @@ def install(mcp, enqueue, status, result, root):
     provider = GhostProvider(Client())
     linux_names = {f"{linux_prefix}{t['name']}": t["name"] for t in linux_schemas}
 
-    async def linux_call(name, arguments, target=None):
+    async def linux_call(name, arguments, target=None, execution_context="system", target_user=None):
         chosen = default_linux_device if target is None else target
         if chosen is None:
             raise ValueError("device_id is required (no FARMAN_GHOST_LINUX_DEVICE_ID default configured)")
         req_id = uuid.uuid4().hex
         payload = json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": name, "arguments": arguments}}, ensure_ascii=False)
         encoded = base64.b64encode(payload.encode("utf-8")).decode("ascii")
-        script = build_linux_script(_linux_binary(), encoded)
+        script = build_linux_script(_linux_binary(), encoded, execution_context=execution_context, target_user=target_user)
         j = enqueue(chosen, "bash", script, timeout, f"ghost-lnx-{req_id}")
         if j.get("error"):
             raise RuntimeError(str(j["error"]))
@@ -236,6 +336,17 @@ def install(mcp, enqueue, status, result, root):
         if "device_id" in props:
             raise ValueError("Native schema already defines device_id")
         props["device_id"] = {"type": "integer", "minimum": 1, "description": "Target Farman device ID"}
+        if "execution_context" not in props:
+            props["execution_context"] = {
+                "type": "string",
+                "enum": ["system", "user"],
+                "description": "Execution context: 'system' (SYSTEM/root) or 'user' (target OS user with GUI session preservation)",
+            }
+        if "target_user" not in props:
+            props["target_user"] = {
+                "type": "string",
+                "description": "Optional target OS username when execution_context is 'user'",
+            }
         return types.Tool.model_validate(t)
 
     @mcp._mcp_server.list_tools()
@@ -251,9 +362,15 @@ def install(mcp, enqueue, status, result, root):
         if name in linux_names or name in names:
             args = dict(arguments or {})
             target = args.pop("device_id", None)
+            exec_ctx = args.pop("execution_context", None)
+            t_user = args.pop("target_user", None)
+            if exec_ctx is not None and exec_ctx not in ("system", "user"):
+                raise ValueError("execution_context must be 'system' or 'user'")
             if target is not None:
                 target = await resolve_target(target, name in names)
             if name in linux_names:
-                return await linux_call(linux_names[name], args, target)
-            return types.CallToolResult.model_validate(await Client().request("tools/call", {"name": name, "arguments": args}, target))
+                return await linux_call(linux_names[name], args, target, execution_context=exec_ctx or "system", target_user=t_user)
+            return types.CallToolResult.model_validate(
+                await Client().request("tools/call", {"name": name, "arguments": args}, target, execution_context=exec_ctx or "user", target_user=t_user)
+            )
         return await mcp.call_tool(name, arguments)
