@@ -104,7 +104,7 @@ say "Installing required system packages"
 if [ "$PM" = apt ]; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q
-    PKGS="curl openssl ca-certificates postgresql-client tar gzip python3 flock"
+    PKGS="curl openssl ca-certificates postgresql-client tar gzip python3 util-linux"
     [ -z "$DB_URL" ] && PKGS="$PKGS postgresql"
     [ "$AUTO_UPDATES" = 1 ] && PKGS="$PKGS unattended-upgrades"
     # shellcheck disable=SC2086
@@ -253,7 +253,11 @@ say "Installing $MODE package $PKG ($REL_VERSION)"
 chmod 644 "$WORK/$PKG"
 export FARMAN_SKIP_GHOST_POSTINSTALL=1
 if [ "$PM" = apt ]; then
-    apt-get install -y -q --allow-downgrades --reinstall "$WORK/$PKG" || die "package installation failed"
+    if [ "$REPAIR" = 1 ]; then
+        apt-get install -y -q --allow-downgrades --reinstall "$WORK/$PKG" || die "package repair failed"
+    else
+        apt-get install -y -q --reinstall "$WORK/$PKG" || die "package installation failed"
+    fi
 else
     if [ "$REPAIR" = 1 ]; then
         dnf reinstall -y -q "$WORK/$PKG" || dnf install -y -q "$WORK/$PKG" || die "package repair failed"
@@ -289,9 +293,10 @@ if [ "$FRESH" = 1 ]; then
     fi
     tmp=$(mktemp)
     grep -v '^RMMZIT_DB=' "$ENV" > "$tmp" || true
-    { cat "$tmp"; printf 'RMMZIT_DB=%s\n' "$DB_URL"; } > "$tmp.new"
-    install -m 0640 -o root -g rmmzit "$tmp.new" "$ENV"
-    rm -f "$tmp" "$tmp.new"
+    if [ -s "$tmp" ] && [ -n "$(tail -c 1 "$tmp")" ]; then printf '\n' >> "$tmp"; fi
+    printf 'RMMZIT_DB=%s\n' "$DB_URL" >> "$tmp"
+    install -m 0640 -o root -g rmmzit "$tmp" "$ENV"
+    rm -f "$tmp"
 fi
 
 if [ "$AUTO_UPDATES" = 1 ]; then
@@ -348,6 +353,7 @@ GHOST_STATUS="skipped"
 if [ "$WITH_MCP" = 1 ] || { [ "$REPAIR" = 1 ] && [ -f "$FARMAN_ROOT/farman-controller.py" ]; }; then
     if [ -n "$COMPONENTS_FILE" ]; then
         MCP_ARCHIVE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["mcp_component"]["archive"])' "$COMPONENTS_FILE")
+        case "$MCP_ARCHIVE" in ''|*/*|*..*|*[!A-Za-z0-9._-]*) die "unsafe archive name: $MCP_ARCHIVE" ;; esac
         MCP_SHA=$(awk -v f="$MCP_ARCHIVE" '$2 == f || $2 == "*"f { print $1; exit }' "$WORK/SHA256SUMS")
         [ -n "$MCP_SHA" ] || die "MCP archive $MCP_ARCHIVE missing from SHA256SUMS"
         say "Downloading and installing Farman MCP component ($MCP_ARCHIVE)"
@@ -355,15 +361,14 @@ if [ "$WITH_MCP" = 1 ] || { [ "$REPAIR" = 1 ] && [ -f "$FARMAN_ROOT/farman-contr
         echo "$MCP_SHA  $WORK/$MCP_ARCHIVE" | sha256sum -c - >/dev/null || die "checksum mismatch for $MCP_ARCHIVE"
         mkdir -p "$WORK/mcp-bundle"
         tar -xzf "$WORK/$MCP_ARCHIVE" -C "$WORK/mcp-bundle" || die "failed to extract $MCP_ARCHIVE"
-        MCP_ARGS=""
-        [ -n "$MCP_ISSUER" ] && MCP_ARGS="$MCP_ARGS --issuer $MCP_ISSUER"
-        [ -n "$MCP_RESOURCE" ] && MCP_ARGS="$MCP_ARGS --resource $MCP_RESOURCE"
-        [ -n "$MCP_SCOPE" ] && MCP_ARGS="$MCP_ARGS --scope $MCP_SCOPE"
-        [ -n "$MCP_ALLOWED_HOSTS" ] && MCP_ARGS="$MCP_ARGS --allowed-hosts $MCP_ALLOWED_HOSTS"
-        [ -n "$MCP_ALLOWED_ORIGINS" ] && MCP_ARGS="$MCP_ARGS --allowed-origins $MCP_ALLOWED_ORIGINS"
-        [ -n "$RMMZIT_TOKEN_FILE" ] && MCP_ARGS="$MCP_ARGS --rmmzit-token-file $RMMZIT_TOKEN_FILE"
-        # shellcheck disable=SC2086
-        FARMAN_ROOT="$FARMAN_ROOT" bash "$WORK/mcp-bundle/install-mcp.sh" $MCP_ARGS || die "Farman MCP installation failed"
+        set --
+        [ -n "$MCP_ISSUER" ] && set -- "$@" --issuer "$MCP_ISSUER"
+        [ -n "$MCP_RESOURCE" ] && set -- "$@" --resource "$MCP_RESOURCE"
+        [ -n "$MCP_SCOPE" ] && set -- "$@" --scope "$MCP_SCOPE"
+        [ -n "$MCP_ALLOWED_HOSTS" ] && set -- "$@" --allowed-hosts "$MCP_ALLOWED_HOSTS"
+        [ -n "$MCP_ALLOWED_ORIGINS" ] && set -- "$@" --allowed-origins "$MCP_ALLOWED_ORIGINS"
+        [ -n "$RMMZIT_TOKEN_FILE" ] && set -- "$@" --rmmzit-token-file "$RMMZIT_TOKEN_FILE"
+        FARMAN_ROOT="$FARMAN_ROOT" bash "$WORK/mcp-bundle/install-mcp.sh" "$@" || die "Farman MCP installation failed"
         MCP_STATUS="installed ($MCP_ARCHIVE)"
     elif [ -x "$FARMAN_ROOT/install-mcp.sh" ]; then
         FARMAN_ROOT="$FARMAN_ROOT" bash "$FARMAN_ROOT/install-mcp.sh" || die "Farman MCP repair failed"
@@ -393,6 +398,7 @@ if [ "$SKIP_GHOST" != 1 ] && [ -f "$FARMAN_ROOT/farman-controller.py" ] && [ -f 
 
     if [ -n "$COMPONENTS_FILE" ]; then
         GHOST_ARCHIVE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["ghost_component"]["archive"])' "$COMPONENTS_FILE")
+        case "$GHOST_ARCHIVE" in ''|*/*|*..*|*[!A-Za-z0-9._-]*) die "unsafe archive name: $GHOST_ARCHIVE" ;; esac
         GHOST_SHA=$(awk -v f="$GHOST_ARCHIVE" '$2 == f || $2 == "*"f { print $1; exit }' "$WORK/SHA256SUMS")
         [ -n "$GHOST_SHA" ] || die "Ghost archive $GHOST_ARCHIVE missing from SHA256SUMS"
         curl -fsSL -o "$WORK/$GHOST_ARCHIVE" "$BASE/$GHOST_ARCHIVE" || die "download of $GHOST_ARCHIVE failed"
