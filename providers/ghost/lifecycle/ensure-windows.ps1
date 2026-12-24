@@ -176,17 +176,18 @@ try {
   }
 
   # Provision version-independent transport directory & invoke.ps1 when supplied (fixes C-F08/D-F05).
-  $activeFile = Join-Path $Root 'active-version.txt'
-  Set-Content -LiteralPath $activeFile -Value $v -Encoding UTF8
   $transportDir = Join-Path $Root 'transport'
   if (-not [string]::IsNullOrWhiteSpace($TransportInvokePath) -and (Test-Path -LiteralPath $TransportInvokePath)) {
     New-Item -ItemType Directory -Path $transportDir -Force | Out-Null
     Copy-Item -LiteralPath $TransportInvokePath -Destination (Join-Path $transportDir 'invoke.ps1') -Force
     Set-TransportAcl -TransportDir $transportDir -User $InteractiveUser
-    Write-Output "Ghost transport updated at $transportDir (active=$v)"
-  } else {
-    Write-Output "Ghost active version updated at $activeFile (active=$v)"
+    Write-Output "Ghost transport updated at $transportDir"
   }
+  $activeFile = Join-Path $Root 'active-version.txt'
+  $activeTmp = "$activeFile.tmp"
+  Set-Content -LiteralPath $activeTmp -Value $v -Encoding UTF8
+  Move-Item -LiteralPath $activeTmp -Destination $activeFile -Force
+  Write-Output "Ghost active version updated at $activeFile (active=$v)"
 } finally {
   $lock.Dispose()
   if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
