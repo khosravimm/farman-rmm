@@ -40,6 +40,10 @@ contents:
       mode: 0755
   - src: ./bin/pkg/downloads/*
     dst: /usr/share/rmmzit/downloads/
+  # Bundle the canonical MCP component so Native UI upgrades can preserve
+  # and upgrade the installed Farman MCP without a separate installer path.
+  - src: ./bin/pkg/components/farman-mcp-*.tar.gz
+    dst: /usr/share/rmmzit/components/
   - src: ./packaging/linux/rmmzit-server.service
     dst: /usr/lib/systemd/system/rmmzit-server.service
   - src: ./packaging/linux/rmmzit-helper.path

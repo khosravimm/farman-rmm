@@ -155,11 +155,17 @@ PY
 chown -R root:"$USER_NAME" "$ROOT/skills"
 
 # Create or update Python virtualenv reproducibly.
+VENV_CREATED=0
 if [[ ! -x "$ROOT/venv/bin/python" ]]; then
   python3 -m venv "$ROOT/venv"
+  VENV_CREATED=1
 fi
-"$ROOT/venv/bin/pip" install --upgrade pip >/dev/null
-"$ROOT/venv/bin/pip" install -r "$ROOT/requirements.txt" >/dev/null
+# Upgrade pip only for a fresh virtualenv. Re-running the installer during a
+# Native UI package upgrade must not introduce an unnecessary PyPI dependency.
+if [[ "$VENV_CREATED" == "1" ]]; then
+  "$ROOT/venv/bin/pip" install --upgrade pip >/dev/null
+fi
+"$ROOT/venv/bin/pip" install --disable-pip-version-check -r "$ROOT/requirements.txt" >/dev/null
 
 # Validate Python compilation.
 "$ROOT/venv/bin/python" -m py_compile \

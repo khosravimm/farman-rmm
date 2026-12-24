@@ -131,6 +131,28 @@ if [ -f /var/lib/rmmzit/.appliance ] && [ -e /usr/local/sbin/controlzit-setup ];
     systemctl --no-block reload ssh 2>/dev/null || true
 fi
 
+# Farman MCP native-upgrade hook. The branded server package carries the
+# same canonical MCP archive that is published beside the release. On a
+# Native UI upgrade, refresh the installed MCP only when a configured Farman
+# instance already exists; fresh install remains owned by packaging/install.sh.
+# The explicit installer suppresses this hook and installs MCP with its
+# requested OAuth/token parameters after the server package is installed.
+if [ "${FARMAN_SKIP_MCP_POSTINSTALL:-0}" != "1" ] \
+   && [ -s /etc/farman-mcp/farman-mcp.env ] \
+   && [ -s /etc/farman-mcp/rmmzit-token ] \
+   && [ -d /usr/share/rmmzit/components ]; then
+    MCP_ARCHIVE=$(find /usr/share/rmmzit/components -maxdepth 1 -type f -name 'farman-mcp-*.tar.gz' -printf '%f\n' 2>/dev/null | sort -V | tail -n 1)
+    if [ -n "$MCP_ARCHIVE" ]; then
+        MCP_TMP=$(mktemp -d /tmp/farman-mcp-postinst.XXXXXXXX)
+        trap 'rm -rf "$MCP_TMP"' EXIT
+        tar -xzf "/usr/share/rmmzit/components/$MCP_ARCHIVE" -C "$MCP_TMP"
+        [ -x "$MCP_TMP/install-mcp.sh" ] || { echo "Farman MCP archive is missing install-mcp.sh" >&2; exit 1; }
+        FARMAN_ROOT=/opt/farman-mcp bash "$MCP_TMP/install-mcp.sh"
+        rm -rf "$MCP_TMP"
+        trap - EXIT
+    fi
+fi
+
 # Farman Ghost post-install lifecycle hook (runs as root during DEB/RPM
 # install/upgrade, covering both packaging/install.sh and native root-helper
 # UI upgrades without placing privileged ExecStartPost hooks on the

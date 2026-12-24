@@ -68,6 +68,12 @@ jobs:
           bash -n packaging/install.sh packaging/linux/server-postinstall.sh farman-mcp/install-mcp.sh farman-mcp/build-component.sh providers/ghost/post-install.sh providers/ghost/install-component.sh providers/ghost/build-component.sh providers/ghost/lifecycle/ensure-linux.sh
           python3 -m unittest discover -s farman-mcp/tests -v
           python3 -m unittest discover -s providers/ghost/tests -v
+      - name: Package Farman MCP component for native UI upgrades
+        run: |
+          set -euo pipefail
+          bash farman-mcp/build-component.sh dist
+          mkdir -p bin/pkg/components
+          cp dist/farman-mcp-*.tar.gz bin/pkg/components/
       - name: Build branded Linux server binary and DEB/RPM packages
         env:
           GH_TOKEN: ${{ github.token }}
@@ -101,10 +107,6 @@ jobs:
           NFPM="go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.0"
           $NFPM package --config packaging/linux/nfpm-server.yaml --packager deb --target dist/
           $NFPM package --config packaging/linux/nfpm-server.yaml --packager rpm --target dist/
-      - name: Package Farman MCP component
-        run: |
-          set -euo pipefail
-          bash farman-mcp/build-component.sh dist
       - name: Package Farman Ghost component
         run: |
           set -euo pipefail

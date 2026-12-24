@@ -331,6 +331,7 @@ echo "$PKG_SHA  $WORK/$PKG" | sha256sum -c - >/dev/null || die "the checksum of 
 say "Installing $MODE package $PKG ($REL_VERSION)"
 chmod 644 "$WORK/$PKG"
 export FARMAN_SKIP_GHOST_POSTINSTALL=1
+export FARMAN_SKIP_MCP_POSTINSTALL=1
 if [ "$PM" = apt ]; then
     if [ "$REPAIR" = 1 ]; then
         apt-get install -y -q --allow-downgrades --reinstall "$WORK/$PKG" || die "package repair failed"
@@ -348,7 +349,7 @@ else
         fi
     fi
 fi
-unset FARMAN_SKIP_GHOST_POSTINSTALL
+unset FARMAN_SKIP_GHOST_POSTINSTALL FARMAN_SKIP_MCP_POSTINSTALL
 
 # Verify installed binary version matches requested release.
 INSTALLED_VER=$(/usr/bin/rmmzit-server -version 2>/dev/null | awk '{print $NF}' || true)
