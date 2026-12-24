@@ -31,6 +31,7 @@ jobs:
           python-version: '3.12'
       - name: Discover, verify and publish upstream Ghost release
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHOST_PACKAGE_BANK: ${{ runner.temp }}/ghost-bank
           GHOST_PACKAGE_BANK_GIT_DIR: ${{ github.workspace }}/bank
         run: |
