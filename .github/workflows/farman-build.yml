@@ -93,12 +93,9 @@ jobs:
             fi
           done
           rm -rf "$up_work"
-          # Ensure all expected agent download files exist (fallback build Linux agents from merged source if absent)
-          for arch in amd64 arm64; do
-            if [[ ! -f "bin/pkg/downloads/rmmzit-agent-linux-$arch" ]]; then
-              GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$FARMAN_VERSION" -o "bin/pkg/downloads/rmmzit-agent-linux-$arch" ./cmd/rmmzit-agent
-              printf '{"version":"%s"}\n' "$FARMAN_VERSION" > "bin/pkg/downloads/rmmzit-agent-linux-$arch.json"
-            fi
+          # Preserve upstream agent identity; never substitute a locally built agent.
+          for agent_file in rmmzit-agent-x64.msi rmmzit-agent-x64.json rmmzit-agent-linux-amd64 rmmzit-agent-linux-amd64.json rmmzit-agent-linux-arm64 rmmzit-agent-linux-arm64.json; do
+            test -s "bin/pkg/downloads/$agent_file" || { echo "::error::Missing verified upstream agent asset: $agent_file"; exit 1; }
           done
 
           export VERSION="$FARMAN_VERSION" ARCH=amd64
