@@ -86,9 +86,10 @@ Release: farman-0.28.0-rc-0a4249a58d35
 
 - ثبت چهار اسکریپت Native و ۷۶ زمان‌بندی در پایگاه موجود تأیید شد (Run `1346`).
 - OS Tag Sync: ۲۴/۲۴ اجرا موفق؛ Ghost Update Check: ۵/۵ اجرا موفق.
-- Ensure Linux: ۲۹۱ اجرا، ۲۷۲ موفق و ۱۹ ناموفق؛ جزئیات خطاها Run `1375`. آزمون مستقیم روی سه میزبان Linux (Runs `1378` تا `1380`) نشان داد HTTPS روی IPv4 با HTTP 200 کار می‌کند، اما IPv6 مسیر قابل‌استفاده ندارد؛ `curl -4` به تمام دانلودهای GitHub raw افزوده شد.
+- Ensure Linux: ۲۹۱ اجرا، ۲۷۲ موفق و ۱۹ ناموفق؛ جزئیات خطاها Run `1375`. آزمون مستقیم روی سه میزبان Linux (Runs `1378` تا `1380`) نشان داد HTTPS روی IPv4 با HTTP 200 کار می‌کند، اما IPv6 مسیر قابل‌استفاده ندارد؛ `curl -4` به تمام دانلودهای GitHub raw افزوده شد. اجرای مستقیم Ensure جدید روی هر سه میزبان در Runs `1416` تا `1418` موفق شد.
 - Ensure Windows: ۶۲ اجرا، ۴۵ موفق و ۱۷ ناموفق. علت، schema probe غیرضروری Ghost MCP در SYSTEM context بود؛ این probe از اسکریپت زمان‌بندی حذف شد. Tool catalog از مسیر واقعی Ghost MCP جداگانه آزمون می‌شود.
 - Windows: active-version برابر 0.24.8، transport task موجود و ACLهای SYSTEM/Administrators/Interactive User بررسی شدند (Run 1324).
 - Run 1200 برای Windows Native User از Gate حذف شد؛ این اجرا با wrapper تحت SYSTEM بود، نه native RMMZit run_as=user.
+- آزمون زنده restart/recovery سرویس MCP در حین اجرای Job موفق شد؛ Run `1436`، state=`done`، Exit `0`.
 
 محدوده شواهد: این ماتریس شواهد اجرای واقعی E2 روی دستگاه‌های آزمون است. این نتایج به‌تنهایی ادعای E3 یا پذیرش نهایی کل محصول نیستند.

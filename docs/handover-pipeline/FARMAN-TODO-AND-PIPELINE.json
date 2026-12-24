@@ -1,6 +1,6 @@
 {
   "project": "Farman (khosravimm/farman-rmm)",
-  "baseline_commit": "6c9c085903024392181f882f7fcf0a6ce498564f",
+  "baseline_commit": "161c72f97f3cb5410bdffe8c00e626cdb134adb2",
   "upstream_base_commit": "2c09c0cd5e6d4c442566b0bc225031e0917bd413",
   "delivery_bundle": {
     "id": "FRM-PRODUCT-DELIVERY-001",
@@ -216,7 +216,7 @@
       "phase": "P2-FIX",
       "title": "Per-Lane Sequence, Idempotency & Restart Recovery",
       "owner_role": "ایجنت برنامه‌نویس",
-      "status": "PARTIAL_E2_LIVE_RESTART_PENDING",
+      "status": "PASS_E2",
       "execution_mode": "LAB_REQUIRED",
       "depends_on": [
         "REM-06"
@@ -227,7 +227,7 @@
       "evidence_level_required": "E2",
       "acceptance_criteria": "آزمون عدم انسداد صف (Head-of-Line Blocking)، Idempotency و تطبیق وضعیت در farman_task_reconcile.py پس از Restart سرویس.",
       "command_hint": "اجرای آزمون Restart/Recovery روی محیط آزمایشی",
-      "status_detail": "آزمون‌های صف، ترتیب lane، idempotency و سازگاری payload قدیمی در سورس وجود دارند؛ آزمون restart/recovery زنده پس از استقرار 0.3.1 باقی است."
+      "status_detail": "آزمون زنده restart سرویس farman-mcp در حین اجرای Job روی خود سرور موفق شد؛ پس از restart، MCP فعال و Job در صف پایدار با state=done و Exit 0 بازیابی شد (Run 1436)."
     },
     {
       "id": "REM-11",
@@ -252,7 +252,7 @@
       "phase": "P2-FIX",
       "title": "Automatic Patcher & 4 Native Scripts Operational Check",
       "owner_role": "ایجنت عملیات",
-      "status": "FIXED_IN_SOURCE_PENDING_SCHEDULE_REVALIDATION",
+      "status": "DIRECT_E2_PASS_PENDING_SCHEDULE_REVALIDATION",
       "execution_mode": "LAB_REQUIRED",
       "depends_on": [
         "REM-05",
@@ -270,7 +270,7 @@
       "evidence_level_required": "E2",
       "acceptance_criteria": "اجرای خودکار Patcher در نصب/ارتقا، ثبت ۴ اسکریپت بومی و Scheduleها و بررسی ریسک تراکنش مستقیم PostgreSQL.",
       "command_hint": "بررسی /var/log/farman-ghost-patcher.log و اجرای Native Scheduler",
-      "status_detail": "چهار اسکریپت Native و ۷۶ زمان‌بندی ثبت شده‌اند؛ خطاهای Ensure Linux از تلاش IPv6 غیرقابل‌دسترسی و خطاهای Windows از tools/list غیرضروری در SYSTEM context بود؛ IPv4 اجباری و schema probe حذف شد؛ اجرای مجدد پس از انتشار لازم است."
+      "status_detail": "اسکریپت‌های Ensure اصلاح‌شده مستقیماً روی سه Linux و دو Windows موفق اجرا شدند (Runs 1416-1418 و 1427 و 1430). IPv4 و حذف schema probe در سورس تأیید شد؛ اسکریپت‌های ذخیره‌شده Scheduler پس از نصب Ghost 1.2.1 باید مجدداً ثبت و یک چرخه زمان‌بندی‌شده PASS شود."
     },
     {
       "id": "REM-10",
@@ -339,7 +339,7 @@
       "evidence_level_required": "E2",
       "acceptance_criteria": "انتشار یک Candidate یکپارچه دارای باینری برنددار، DEB/RPM، MCP 0.3.0 و Ghost 1.2.0 همراه با پاس شدن Security/Scorecard/Build.",
       "command_hint": "gh workflow run farman-build.yml && gh run list --limit 5",
-      "status_detail": "MCP 0.3.1 و Ghost Integration 1.2.1 در سورس main هستند؛ Build/Release پس از Gate CI مربوط به Commit 6c9c085 در انتظار است."
+      "status_detail": "MCP 0.3.1 و Ghost Integration 1.2.1 در سورس main هستند؛ CI و انتشار Candidate برای Commit جاری در حال اجراست."
     },
     {
       "id": "T14-ACCEPTANCE",

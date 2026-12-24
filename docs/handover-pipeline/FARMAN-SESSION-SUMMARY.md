@@ -41,7 +41,7 @@ Release: farman-0.28.0-rc-0a4249a58d35
 
 ## ادامه اجرا و اصلاحات تسک دوم — 2026-12-25
 
-- **Current source HEAD:** `6c9c085903024392181f882f7fcf0a6ce498564f` در GitHub `main`؛ نسخه عملیاتی هنوز همان Candidate قبلی است.
+- **Current source HEAD:** `161c72f97f3cb5410bdffe8c00e626cdb134adb2` در GitHub `main`؛ نسخه عملیاتی هنوز همان Candidate قبلی است.
 - **Source components:** Farman MCP `0.3.1` و Ghost Integration `1.2.1`.
 
 ### اصلاحات سورس
@@ -59,7 +59,9 @@ Release: farman-0.28.0-rc-0a4249a58d35
 - Ensure Windows: ۶۲ اجرا، ۴۵ موفق، ۱۷ ناموفق؛ علت schema probe غیرضروری در SYSTEM context شناسایی و از سورس حذف شد؛ آزمون شبکه IPv4/IPv6 در Runs `1381` و `1382` انجام شد.
 - آزمون Windows transport: active-version، Scheduled Task و ACLها بررسی شدند.
 - اسکن F-12 روی سطح عمومی مستندات و workflowها صفر یافته؛ F-16 هیچ وابستگی build/runtime به `audit/runtime-mcp` نشان نداد.
-- آزمون‌های F-12: چهار مورد موفق؛ Ghost integration: چهار مورد موفق و یک مورد به علت نبود وابستگی اختیاری MCP در محیط محلی Skip شد. Race detector در CI یک race در cleanup تست `TestSlowDatabaseKeepsChannel` پیدا کرد؛ اصلاح test-only برای انتظار عدم تغییر global timing پس از پایان goroutine انجام شد و CI جدید در حال اجراست.
+- آزمون‌های F-12: چهار مورد موفق؛ Ghost integration: چهار مورد موفق و یک مورد به علت نبود وابستگی اختیاری MCP در محیط محلی Skip شد. Race detector در CI یک race در cleanup تست `TestSlowDatabaseKeepsChannel` پیدا کرد؛ اصلاح test-only انجام شد و CI جدید در حال اجراست.
+- Ensure جدید Ghost مستقیماً روی سه Linux و دو Windows موفق اجرا شد (Runs `1416`، `1417`، `1418`، `1427`، `1430`).
+- آزمون زنده restart سرویس MCP در حین اجرای Job موفق بود؛ پس از Restart سرویس فعال و Job با state=`done` و Exit `0` بازیابی شد (Run `1436`).
 
 ### وضعیت باز
 
