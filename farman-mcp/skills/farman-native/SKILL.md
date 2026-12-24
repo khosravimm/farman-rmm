@@ -14,4 +14,4 @@ Poll `farman_job_status` using the returned controller UUID, then `farman_task_s
 
 Reuse the same `idempotency_key` for identical retries within the native 24-hour retention window. Do not equate `queued` with success. Native timeout range is 5-1500 seconds; observed output boundary is 1048576 bytes. Never log credentials.
 
-For farman_submit_script, execution_context defaults to system. Use user with target_user for OS-user execution. Windows user execution requires an interactive session; Linux user execution does not imply a GUI session.
+For farman_submit_script, execution_context defaults to system. Linux user execution uses a constrained runuser wrapper and requires target_user. Windows user execution is submitted through the native RMMZit run_as=user API (never a SYSTEM-launched ScheduledTask wrapper); the server must enforce its Scripts-as-user administrator setting, token capability, supported agent version and signed-in-user match, and records the audit event. A denied native request is a hard failure, never silently downgraded to SYSTEM. Windows user execution requires an active interactive session.

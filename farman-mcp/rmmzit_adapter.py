@@ -86,9 +86,13 @@ class RMMZit:
                 "detail": type(exc).__name__ + ": " + str(exc),
             }
 
-    def submit_script(self, device_id: int, shell: str, script: str, timeout: int, key: str):
-        return self.post(
-            "/devices/" + str(int(device_id)) + "/tasks",
-            {"kind": "script", "shell": shell, "script": script, "timeout": timeout},
-            key,
-        )
+    def submit_script(
+        self, device_id: int, shell: str, script: str, timeout: int, key: str,
+        run_as: str | None = None, user: str | None = None,
+    ):
+        payload = {"kind": "script", "shell": shell, "script": script, "timeout": timeout}
+        if run_as:
+            payload["run_as"] = run_as
+        if user:
+            payload["user"] = user
+        return self.post("/devices/" + str(int(device_id)) + "/tasks", payload, key)

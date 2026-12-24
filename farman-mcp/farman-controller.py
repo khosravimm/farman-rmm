@@ -130,52 +130,13 @@ def _wrap_execution_context(shell: str, script: str, execution_context: str, tar
             "  su -s /bin/bash \"$_u\" -c \"env $(printf '%q ' \"${_env_args[@]}\") bash $(printf '%q' \"$_tmp\")\"\n"
             "fi\n"
         )
-    # PowerShell user context: execute inside an interactive limited ScheduledTask and clean it up.
-    if user and not re.fullmatch(r"[A-Za-z0-9._\\\\-]{1,128}", user):
-        raise ValueError("Invalid Windows target_user format")
-    payload_b64 = base64.b64encode(script.encode("utf-8")).decode("ascii")
-    ps_user = user.replace("'", "''")
-    return (
-        "$ErrorActionPreference='Stop'\n"
-        f"$targetUser='{ps_user}'\n"
-        "if ([string]::IsNullOrWhiteSpace($targetUser)) { $targetUser = $env:FARMAN_GHOST_INTERACTIVE_USER }\n"
-        "if ([string]::IsNullOrWhiteSpace($targetUser)) { $t = Get-ScheduledTask -TaskName 'Farman-Ghost-MCP-Invoke' -ErrorAction SilentlyContinue; if ($null -ne $t) { $targetUser = $t.Principal.UserId } }\n"
-        "if ([string]::IsNullOrWhiteSpace($targetUser)) { throw 'target_user is required for Windows user execution_context' }\n"
-        "$id=[guid]::NewGuid().ToString('N')\n"
-        "$base=Join-Path $env:ProgramData ('Farman\\UserExec-' + $id)\n"
-        "New-Item -ItemType Directory -Path $base -Force | Out-Null\n"
-        "$scriptFile=Join-Path $base 'run.ps1'\n"
-        "$outFile=Join-Path $base 'stdout.txt'\n"
-        "$codeFile=Join-Path $base 'exitcode.txt'\n"
-        "$taskName='Farman-UserExec-' + $id\n"
-        f"$userCode=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{payload_b64}'))\n"
-        "$payloadFile=Join-Path $base 'payload.ps1'\n"
-        "$errFile=Join-Path $base 'stderr.txt'\n"
-        "[IO.File]::WriteAllText($payloadFile, $userCode, [Text.Encoding]::UTF8)\n"
-        "$wrapper = @'\ntry {\n $base=$PSScriptRoot\n $payload=Join-Path $base 'payload.ps1'\n $p=Start-Process powershell.exe -ArgumentList ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"'+$payload+'\"') -RedirectStandardOutput (Join-Path $base 'stdout.txt') -RedirectStandardError (Join-Path $base 'stderr.txt') -Wait -PassThru\n [IO.File]::WriteAllText((Join-Path $base 'exitcode.txt'),[string]$p.ExitCode)\n} catch { [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'stderr.txt'),$_.ToString()); [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'exitcode.txt'),'1') }\n'@\n"
-        "[IO.File]::WriteAllText($scriptFile, $wrapper, [Text.Encoding]::UTF8)\n"
-        "& icacls.exe $base /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' \"${targetUser}:(OI)(CI)M\" | Out-Null\n"
-        "if ($LASTEXITCODE -ne 0) { throw 'Failed to set ACL on user execution directory' }\n"
-        "try {\n"
-        "  $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"' + $scriptFile + '\"')\n"
-        "  $p = New-ScheduledTaskPrincipal -UserId $targetUser -LogonType Interactive -RunLevel Limited\n"
-        "  Register-ScheduledTask -TaskName $taskName -Action $a -Principal $p -Force | Out-Null\n"
-        "  Start-ScheduledTask -TaskName $taskName\n"
-        f"  $deadline=(Get-Date).AddSeconds({int(timeout)})\n"
-        "  while((Get-Date) -lt $deadline) {\n"
-        "    if (Test-Path -LiteralPath $codeFile) { break }\n"
-        "    Start-Sleep -Milliseconds 300\n"
-        "  }\n"
-        "  if (-not (Test-Path -LiteralPath $codeFile)) { throw 'Timed out waiting for interactive user execution (check active user session)' }\n"
-        "  if (Test-Path -LiteralPath $outFile) { Write-Output (Get-Content -LiteralPath $outFile -Raw -Encoding UTF8) }\n"
-        "  if (Test-Path -LiteralPath $errFile) { [Console]::Error.WriteLine((Get-Content -LiteralPath $errFile -Raw)) }\n"
-        "  $ec = [int]((Get-Content -LiteralPath $codeFile -Raw).Trim())\n"
-        "  exit $ec\n"
-        "} finally {\n"
-        "  Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue\n"
-        "  Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue\n"
-        "}\n"
-    )
+    # Windows user execution must use the native RMMZit run_as=user API.
+    # The server enforces the administrator setting, token capability, agent
+    # version and signed-in-user match, and records the action in its audit log.
+    if shell == "powershell":
+        return script
+    raise ValueError("user execution_context is supported only for PowerShell on Windows or bash on Linux")
+
 
 
 @mcp.tool()
@@ -202,8 +163,20 @@ def farman_submit_script(
     """
     if device_id <= 0 or shell not in ("bash", "powershell") or not script.strip() or timeout <= 0 or not idempotency_key.strip():
         raise ValueError("Invalid script submission parameters")
-    wrapped_script = _wrap_execution_context(shell, script, execution_context, target_user, timeout)
-    return sequence.enqueue(connect, device_id, shell, wrapped_script, timeout, idempotency_key, lane=lane, depends_on=depends_on)
+    context = (execution_context or "system").strip().lower()
+    if context not in ("system", "user"):
+        raise ValueError("execution_context must be 'system' or 'user'")
+    if context == "user":
+        if shell == "bash" and not target_user:
+            raise ValueError("target_user is required for Linux user execution_context")
+        if shell not in ("bash", "powershell"):
+            raise ValueError("user execution_context requires bash (Linux) or powershell (Windows)")
+    wrapped_script = _wrap_execution_context(shell, script, context, target_user, timeout)
+    return sequence.enqueue(
+        connect, device_id, shell, wrapped_script, timeout, idempotency_key,
+        lane=lane, depends_on=depends_on,
+        execution_context=context, target_user=target_user,
+    )
 
 
 @mcp.tool()

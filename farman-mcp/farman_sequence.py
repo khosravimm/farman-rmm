@@ -69,8 +69,15 @@ def init(connect) -> None:
             c.execute("UPDATE sequence_jobs SET lane=? WHERE id=?", (_default_lane(row["payload"]), row["id"]))
 
 
-def enqueue(connect, device_id: int, shell: str, script: str, timeout: int, key: str, lane: str | None = None, depends_on: str | None = None) -> dict:
-    payload = json.dumps([device_id, shell, script, timeout], ensure_ascii=False)
+def enqueue(
+    connect, device_id: int, shell: str, script: str, timeout: int, key: str,
+    lane: str | None = None, depends_on: str | None = None,
+    execution_context: str = "system", target_user: str | None = None,
+) -> dict:
+    payload = json.dumps(
+        [device_id, shell, script, timeout, execution_context, target_user],
+        ensure_ascii=False,
+    )
     job_lane = (lane or f"device:{int(device_id)}").strip()
     if not job_lane:
         job_lane = f"device:{int(device_id)}"
@@ -195,7 +202,17 @@ def step(connect, adapter) -> bool:
                 log.error("Sequence job %s expired after idempotency TTL", j["id"])
                 return True
 
-            r = adapter().submit_script(*json.loads(j["payload"]), j["idem"])
+            payload = json.loads(j["payload"])
+            # Backward compatibility for jobs persisted before execution-context support.
+            if len(payload) == 4:
+                payload.extend(["system", None])
+            device_id, shell, script, timeout, execution_context, target_user = payload
+            run_as = "user" if execution_context == "user" and shell == "powershell" else None
+            native_user = target_user if run_as else None
+            r = adapter().submit_script(
+                device_id, shell, script, timeout, j["idem"],
+                run_as=run_as, user=native_user,
+            )
             if r.get("error"):
                 code = r.get("http_status", 0)
                 if code in DEFINITIVE_HTTP_ERRORS:

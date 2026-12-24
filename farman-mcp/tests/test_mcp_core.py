@@ -42,7 +42,7 @@ class SequencePerLaneTests(unittest.TestCase):
         self.assertNotEqual(j1["lane"], j2["lane"])
 
         api = MagicMock()
-        def fake_submit(dev, shell, script, timeout, key):
+        def fake_submit(dev, shell, script, timeout, key, **kwargs):
             if dev == 1:
                 return {"error": True, "http_status": 503, "retryable": True, "detail": "offline"}
             return {"id": 200}
@@ -64,13 +64,42 @@ class SequencePerLaneTests(unittest.TestCase):
         self.assertTrue(seq.step(self._connect, lambda: api))
         self.assertEqual(seq.status(self._connect, j2["id"])["state"], "done")
 
+    def test_legacy_queued_payload_defaults_to_system(self):
+        legacy = seq.enqueue(self._connect, 7, "bash", "echo legacy", 60, "legacy-system")
+        with closing(self._connect()) as c, c:
+            c.execute(
+                "UPDATE sequence_jobs SET payload=? WHERE id=?",
+                (json.dumps([7, "bash", "echo legacy", 60]), legacy["id"]),
+            )
+        api = MagicMock()
+        api.submit_script.return_value = {"id": 707}
+        seq.step(self._connect, lambda: api)
+        api.submit_script.assert_called_once_with(
+            7, "bash", "echo legacy", 60, "legacy-system", run_as=None, user=None,
+        )
+        self.assertEqual(seq.status(self._connect, legacy["id"])["state"], "running")
+
+    def test_user_context_is_persisted_and_submitted_natively(self):
+        job = seq.enqueue(
+            self._connect, 2, "powershell", "whoami", 60, "user-context-key",
+            execution_context="user", target_user=r"SAFE-LAPTOP\mahdi",
+        )
+        api = MagicMock()
+        api.submit_script.return_value = {"id": 808}
+        seq.step(self._connect, lambda: api)
+        api.submit_script.assert_called_once_with(
+            2, "powershell", "whoami", 60, "user-context-key",
+            run_as="user", user=r"SAFE-LAPTOP\mahdi",
+        )
+        self.assertEqual(seq.status(self._connect, job["id"])["state"], "running")
+
     def test_same_lane_preserves_strict_order(self):
         j1 = seq.enqueue(self._connect, 1, "bash", "step1", 60, "k1", lane="mission-alpha")
         j2 = seq.enqueue(self._connect, 2, "bash", "step2", 60, "k2", lane="mission-alpha")
 
         submitted = []
         api = MagicMock()
-        def fake_submit(dev, shell, script, timeout, key):
+        def fake_submit(dev, shell, script, timeout, key, **kwargs):
             submitted.append(script)
             return {"id": 100 + len(submitted)}
         api.submit_script.side_effect = fake_submit
