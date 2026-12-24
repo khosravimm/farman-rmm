@@ -205,7 +205,7 @@ def evaluate_tasks(
         elif mode == "OWNER_DECISION" and status in {"DEFERRED_BY_OWNER", "AWAITING_OWNER_DECISION"}:
             outcome = status
             detail = t.get("status_detail", "نیازمند تصمیم صریح مالک پروژه پیش از اجرا.")
-        elif status.startswith(("PASS", "PARTIAL", "FIXED", "IMPLEMENTED", "BLOCKED", "PENDING", "OWNER_APPROVED")):
+        elif status.startswith(("PASS", "PARTIAL", "FIXED", "IMPLEMENTED", "BLOCKED", "PENDING", "OWNER_APPROVED", "DIRECT")):
             outcome = status
             detail = t.get("status_detail", "وضعیت ثبت‌شده در مانیفست؛ شواهد اجرایی در سند تحویل درج شده است.")
         else:
@@ -291,7 +291,7 @@ def render_markdown_report(report: dict[str, Any]) -> str:
             "",
             "## ۶. هشدار صداقت شواهد",
             "",
-            "این پایپلاین فقط کنترل‌های محلی (`LOCAL_AUDIT`) را اجرا کرده است. گام‌های `BLOCKED_EXTERNAL_LAB` باید روی زیرساخت ساخت و محیط آزمایشی اجرا شوند.",
+            "این اسکریپت ممیزی ساختار اسناد، DAG، نگاشت T14 و سطح عمومی F-12 را اجرا می‌کند؛ عملیات خارجی را خودش اجرا نمی‌کند. وضعیت‌های E2 در مانیفست به Run IDهای واقعی ثبت‌شده در status_detail متکی‌اند و باید با لاگ‌های سامانه تطبیق داده شوند. موارد PENDING/BLOCKED همچنان باز هستند.",
             "",
         ]
     )
