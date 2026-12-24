@@ -109,6 +109,14 @@ GHOST_SCHEMA_PY
         "Invoke-WebRequest -UseBasicParsing -Uri ($env:GHOST_PACKAGE_BASE_URL + '/release.json') -OutFile (Join-Path $w 'release.json')\n"
         f"[IO.File]::WriteAllBytes((Join-Path $w 'ensure.ps1'), [Convert]::FromBase64String('{enc(windows)}'))\n"
     )
+    windows_body += (
+        "$iu = $env:FARMAN_GHOST_INTERACTIVE_USER; "
+        "if ([string]::IsNullOrWhiteSpace($iu)) { "
+        "$t = Get-ScheduledTask -TaskName 'Farman-Ghost-MCP-Invoke' -ErrorAction SilentlyContinue; "
+        "if ($null -ne $t -and $null -ne $t.Principal) { $iu = $t.Principal.UserId } "
+        "}; "
+        "if (-not [string]::IsNullOrWhiteSpace($iu)) { $env:FARMAN_GHOST_INTERACTIVE_USER = $iu };\n"
+    )
     if invoke_b64:
         windows_body += (
             f"[IO.File]::WriteAllBytes((Join-Path $w 'invoke.ps1'), [Convert]::FromBase64String('{invoke_b64}'))\n"
@@ -118,10 +126,10 @@ GHOST_SCHEMA_PY
         windows_body += "& (Join-Path $w 'ensure.ps1') -Manifest (Join-Path $w 'release.json') -Root $root\n"
     reg_block = (
         f"[IO.File]::WriteAllBytes((Join-Path $w 'register-transport.ps1'), [Convert]::FromBase64String('{reg_b64}')); "
-        "if (-not [string]::IsNullOrWhiteSpace($env:FARMAN_GHOST_INTERACTIVE_USER)) { "
-        "& (Join-Path $w 'register-transport.ps1') -Root $root -InteractiveUser $env:FARMAN_GHOST_INTERACTIVE_USER "
+        "if (-not [string]::IsNullOrWhiteSpace($iu)) { "
+        "& (Join-Path $w 'register-transport.ps1') -Root $root -InteractiveUser $iu "
         "} else { "
-        "Write-Output 'Skipping register-transport.ps1: FARMAN_GHOST_INTERACTIVE_USER not set' "
+        "Write-Output 'Skipping register-transport.ps1: FARMAN_GHOST_INTERACTIVE_USER not set and no existing Farman-Ghost-MCP-Invoke task found' "
         "}; "
         if reg_b64
         else ""
