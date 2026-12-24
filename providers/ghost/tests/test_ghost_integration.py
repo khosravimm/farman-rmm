@@ -45,14 +45,14 @@ class GhostIntegrationTests(unittest.TestCase):
             r"C:\ProgramData\Farman\Ghost",
         )
         self.assertIn("curl -4 -fsSL", linux_body)
-        self.assertIn("$curl.Source -4", win_body)
+        self.assertIn("$curl.Source -4 --silent --show-error", win_body)
         self.assertNotIn("GHOST_SCHEMA:", linux_body)
         self.assertNotIn("GHOST_SCHEMA:", win_body)
         self.assertNotIn("tools/list", linux_body)
         self.assertNotIn("tools/list", win_body)
         self.assertNotIn("Invoke-WebRequest", win_body)
         self.assertIn("curl -4 -fSL", (GHOST_DIR / "lifecycle/ensure-linux.sh").read_text())
-        self.assertIn("$curl.Source -4", (GHOST_DIR / "lifecycle/ensure-windows.ps1").read_text())
+        self.assertIn("$curl.Source -4 --silent --show-error", (GHOST_DIR / "lifecycle/ensure-windows.ps1").read_text())
         self.assertNotIn(r"D:\AI-LAB", win_body)
         self.assertIn("TransportInvokePath", win_body)
 

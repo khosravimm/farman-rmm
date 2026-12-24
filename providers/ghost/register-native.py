@@ -73,7 +73,7 @@ def build_script_bodies(bundle: Path, base_url: str, linux_root: str, windows_ro
         "$w = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())\n"
         "New-Item -ItemType Directory $w | Out-Null\n"
         "try {\n"
-        "$curl = Get-Command curl.exe -ErrorAction Stop; & $curl.Source -4 --fail --location --retry 2 --output (Join-Path $w 'release.json') ($env:GHOST_PACKAGE_BASE_URL + '/release.json'); if ($LASTEXITCODE -ne 0) { throw 'Failed to download Ghost release manifest' }\n"
+        "$curl = Get-Command curl.exe -ErrorAction Stop; & $curl.Source -4 --silent --show-error --fail --location --retry 2 --output (Join-Path $w 'release.json') ($env:GHOST_PACKAGE_BASE_URL + '/release.json'); if ($LASTEXITCODE -ne 0) { throw 'Failed to download Ghost release manifest' }\n"
         f"[IO.File]::WriteAllBytes((Join-Path $w 'ensure.ps1'), [Convert]::FromBase64String('{enc(windows)}'))\n"
     )
     windows_body += (
