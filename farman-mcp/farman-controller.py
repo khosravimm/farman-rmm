@@ -6,6 +6,9 @@ skill loader and Ghost router hook. All deployment-specific settings are read
 from environment variables rather than hardcoded lab values.
 """
 import hashlib
+import base64
+import re
+import shlex
 import json
 import logging
 import os
@@ -93,6 +96,83 @@ def farman_list_devices() -> list:
     """Read registered devices through the authenticated RMMZit API."""
     return adapter().inventory()
 
+def _wrap_execution_context(shell: str, script: str, execution_context: str, target_user: str | None) -> str:
+    ctx = (execution_context or "system").strip().lower()
+    if ctx not in ("system", "user"):
+        raise ValueError("execution_context must be 'system' or 'user'")
+    if ctx == "system":
+        return script
+    user = (target_user or "").strip()
+    if shell == "bash":
+        if not user or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user):
+            raise ValueError("Valid target_user is required for Linux user execution_context")
+        payload_b64 = base64.b64encode(script.encode("utf-8")).decode("ascii")
+        return (
+            "set -euo pipefail\n"
+            f"_u={shlex.quote(user)}\n"
+            "_uid=$(id -u \"$_u\")\n"
+            "_home=$(getent passwd \"$_u\" | cut -d: -f6)\n"
+            "_env_args=(HOME=\"$_home\" USER=\"$_u\" LOGNAME=\"$_u\")\n"
+            "if [ -d \"/run/user/$_uid\" ]; then _env_args+=(XDG_RUNTIME_DIR=\"/run/user/$_uid\"); fi\n"
+            "if [ -S \"/run/user/$_uid/bus\" ]; then _env_args+=(DBUS_SESSION_BUS_ADDRESS=\"unix:path=/run/user/$_uid/bus\"); fi\n"
+            "for _sock in /run/user/\"$_uid\"/wayland-*; do\n"
+            "  if [ -S \"$_sock\" ]; then _env_args+=(WAYLAND_DISPLAY=\"$(basename \"$_sock\")\"); break; fi\n"
+            "done\n"
+            "if [ -n \"${DISPLAY:-}\" ]; then _env_args+=(DISPLAY=\"$DISPLAY\"); elif [ -d /tmp/.X11-unix ]; then _x=$(ls /tmp/.X11-unix 2>/dev/null | head -n1 | sed 's/^X/:/'); [ -n \"$_x\" ] && _env_args+=(DISPLAY=\"$_x\"); fi\n"
+            "if [ -f \"$_home/.Xauthority\" ]; then _env_args+=(XAUTHORITY=\"$_home/.Xauthority\"); fi\n"
+            "_tmp=$(mktemp /tmp/farman-user-XXXXXX.sh)\n"
+            "trap 'rm -f \"$_tmp\"' EXIT\n"
+            f"printf '%s' '{payload_b64}' | base64 -d > \"$_tmp\"\n"
+            "chown \"$_u\" \"$_tmp\" && chmod 0500 \"$_tmp\"\n"
+            "if command -v runuser >/dev/null 2>&1; then\n"
+            "  runuser -u \"$_u\" -- env \"${_env_args[@]}\" bash \"$_tmp\"\n"
+            "else\n"
+            "  su -s /bin/bash \"$_u\" -c \"env $(printf '%q ' \"${_env_args[@]}\") bash $(printf '%q' \"$_tmp\")\"\n"
+            "fi\n"
+        )
+    # PowerShell user context: execute inside an interactive limited ScheduledTask and clean it up.
+    if user and not re.fullmatch(r"[A-Za-z0-9._\\\\-]{1,128}", user):
+        raise ValueError("Invalid Windows target_user format")
+    payload_b64 = base64.b64encode(script.encode("utf-8")).decode("ascii")
+    ps_user = user.replace("'", "''")
+    return (
+        "$ErrorActionPreference='Stop'\n"
+        f"$targetUser='{ps_user}'\n"
+        "if ([string]::IsNullOrWhiteSpace($targetUser)) { $targetUser = $env:FARMAN_GHOST_INTERACTIVE_USER }\n"
+        "if ([string]::IsNullOrWhiteSpace($targetUser)) { $t = Get-ScheduledTask -TaskName 'Farman-Ghost-MCP-Invoke' -ErrorAction SilentlyContinue; if ($null -ne $t) { $targetUser = $t.Principal.UserId } }\n"
+        "if ([string]::IsNullOrWhiteSpace($targetUser)) { throw 'target_user is required for Windows user execution_context' }\n"
+        "$id=[guid]::NewGuid().ToString('N')\n"
+        "$base=Join-Path $env:ProgramData ('Farman\\UserExec-' + $id)\n"
+        "New-Item -ItemType Directory -Path $base -Force | Out-Null\n"
+        "$scriptFile=Join-Path $base 'run.ps1'\n"
+        "$outFile=Join-Path $base 'stdout.txt'\n"
+        "$codeFile=Join-Path $base 'exitcode.txt'\n"
+        "$taskName='Farman-UserExec-' + $id\n"
+        f"$userCode=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{payload_b64}'))\n"
+        "$wrapper = \"try { `$o = & { `n\" + $userCode + \"`n } *>&1 | Out-String; [IO.File]::WriteAllText('$outFile', `$o, [Text.Encoding]::UTF8); [IO.File]::WriteAllText('$codeFile', '0', [Text.Encoding]::UTF8) } catch { [IO.File]::WriteAllText('$outFile', `$_.ToString(), [Text.Encoding]::UTF8); [IO.File]::WriteAllText('$codeFile', '1', [Text.Encoding]::UTF8) }\"\n"
+        "[IO.File]::WriteAllText($scriptFile, $wrapper, [Text.Encoding]::UTF8)\n"
+        "& icacls.exe $base /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' \"${targetUser}:(OI)(CI)M\" | Out-Null\n"
+        "if ($LASTEXITCODE -ne 0) { throw 'Failed to set ACL on user execution directory' }\n"
+        "try {\n"
+        "  $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"' + $scriptFile + '\"')\n"
+        "  $p = New-ScheduledTaskPrincipal -UserId $targetUser -LogonType Interactive -RunLevel Limited\n"
+        "  Register-ScheduledTask -TaskName $taskName -Action $a -Principal $p -Force | Out-Null\n"
+        "  Start-ScheduledTask -TaskName $taskName\n"
+        "  $deadline=(Get-Date).AddSeconds(300)\n"
+        "  while((Get-Date) -lt $deadline) {\n"
+        "    if (Test-Path -LiteralPath $codeFile) { break }\n"
+        "    Start-Sleep -Milliseconds 300\n"
+        "  }\n"
+        "  if (-not (Test-Path -LiteralPath $codeFile)) { throw 'Timed out waiting for interactive user execution (check active user session)' }\n"
+        "  if (Test-Path -LiteralPath $outFile) { Write-Output (Get-Content -LiteralPath $outFile -Raw -Encoding UTF8) }\n"
+        "  $ec = [int]((Get-Content -LiteralPath $codeFile -Raw).Trim())\n"
+        "  exit $ec\n"
+        "} finally {\n"
+        "  Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue\n"
+        "  Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue\n"
+        "}\n"
+    )
+
 
 @mcp.tool()
 def farman_submit_script(
@@ -103,6 +183,8 @@ def farman_submit_script(
     idempotency_key: str,
     lane: str | None = None,
     depends_on: str | None = None,
+    execution_context: str = "system",
+    target_user: str | None = None,
 ) -> dict:
     """Submit an authorized script to the native RMMZit device queue.
 
@@ -111,10 +193,13 @@ def farman_submit_script(
     device:<device_id>) so an offline device never blocks unrelated devices.
     Pass an explicit shared lane or depends_on job UUID to enforce strict
     ordering across dependent multi-device mission steps.
+    Set execution_context to 'user' (with target_user) to execute in an
+    interactive user context instead of the default 'system' context.
     """
     if device_id <= 0 or shell not in ("bash", "powershell") or not script.strip() or timeout <= 0 or not idempotency_key.strip():
         raise ValueError("Invalid script submission parameters")
-    return sequence.enqueue(connect, device_id, shell, script, timeout, idempotency_key, lane=lane, depends_on=depends_on)
+    wrapped_script = _wrap_execution_context(shell, script, execution_context, target_user)
+    return sequence.enqueue(connect, device_id, shell, wrapped_script, timeout, idempotency_key, lane=lane, depends_on=depends_on)
 
 
 @mcp.tool()
