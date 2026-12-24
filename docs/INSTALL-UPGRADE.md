@@ -1,6 +1,6 @@
 # راهنمای رسمی نصب، ارتقا، تعمیر، بازیابی و تحویل عملیاتی فرمان (Farman)
 
-**نسخه:** 1.0.0 | **تاریخ:** 2026-12-24 | **مرجع معماری:** FAB-001 (v0.2.0) | **مأموریت:** FRM-PRODUCT-COMPLETION-001
+**نسخه:** 1.0.1 | **تاریخ:** 2026-12-24 | **مرجع معماری:** FAB-001 (v0.2.1) | **مأموریت:** FRM-PRODUCT-COMPLETION-001
 
 این مستند بازتاب رفتار واقعی کد و Workflowهای موجود در `khosravimm/farman-rmm` (شاخه `main`) است.
 
@@ -26,15 +26,8 @@
   - **`FARMAN_RELEASE_KEY`**: مقدار seed باینری ۳۲ بایتی Ed25519 در قالب base64 (خروجی `go run ./tools/relsign keygen -out release.key`).
 - تا زمانی که این Secret تعریف نشده باشد، Releaseها با وضعیت `signing_status: "unsigned-candidate"` و برچسب `--prerelease` منتشر می‌شوند و `packaging/install.sh` آن‌ها را **تنها** با فلگ صریح `--allow-unsigned-candidate` (و پس از کنترل `SHA256SUMS`) نصب می‌کند.
 
-### حداقل Diff مورد نیاز Core در صورت تصویب مالک برای ارتقای مستقیم Native UI از Release امضاشده Farman
-در `internal/update/update.go`:
-```go
-var TrustedKeys = []string{
-    "PN4k0FwwUIjaVht58ouaDRmO6TzJPZiISY1TB47KmzI=", // Upstream MaxZit
-    "<BASE64_FARMAN_PUBLIC_KEY>",                   // Farman (تنها پس از تصویب مالک)
-}
-```
-پس از آن با تنظیم `RMMZIT_UPDATE_SOURCE=https://github.com/khosravimm/farman-rmm/releases` در `/etc/rmmzit/server.env`، مسیر Native UI (`rmmzit-helper.service`) بسته برنددار امضاشده Farman را دریافت می‌کند و `packaging/linux/server-postinstall.sh` (تحت کاربر `root`) Patcher گوست را به‌صورت خودکار اجرا می‌نماید.
+### تصمیم جاری مالک
+تولید کلید اختصاصی و تغییر TrustedKeys از مسیر بحرانی خارج شده‌اند. Agentهای رسمی و اعتبارسنجی upstream حفظ شوند. ابتدا امکان استفاده از ارتقای بومی امضاشده upstream همراه با اعمال مجدد ریبرندینگ پذیرفته‌شده و Patcher موجود بررسی شود. این مسیر هنوز آزمون نشده است؛ تغییر UPDATE_SOURCE به Releaseهای Candidate مجاز به عنوان راهکار تکمیل‌شده نیست. دستورات دارای --allow-unsigned-candidate در ادامه صرفاً برای آزمون Candidate در محیط ایزوله هستند، نه نصب عملیاتی مورد اعتماد.
 
 ---
 

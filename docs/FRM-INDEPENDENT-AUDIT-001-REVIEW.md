@@ -36,7 +36,7 @@ Build/Release و sync، Installer/Upgrade، بسته‌بندی MCP موجود،
 | C-F02 | امنیت زنجیره تأمین Ghost | `FIXED_IN_SOURCE` | `providers/ghost/lifecycle/discover-release.py` و `.github/workflows/ghost-package-bank.yml`: تطبیق digest API گیتهاب با `SHA256SUMS` بالادستی و ثبت `provenance`؛ انتشار خودکار بدون توکن روی سرور |
 | C-F03 | عقب‌ماندگی از Upstream | `VERIFIED_IN_CI` | RMMZit `v0.28.0` (`2c09c0cd5e6d`) در `f5ce74f` ادغام و در CI ساخته شد |
 | C-F04 / D-F01 | Installer و Artifact ریبرندشده | `FIXED_IN_SOURCE` | `farman-build.yml` بسته‌های DEB/RPM برنددار همراه MCP و Ghost می‌سازد؛ `packaging/install.sh` با حذف `SKIP_PKG` بسته رسمی فرمان را نصب می‌کند و بدون امضا فقط با `--allow-unsigned-candidate` پیش می‌رود |
-| C-F05 / D-F02 | Native Upgrade و حفظ برند | `PENDING_OPERATIONAL_ACCEPTANCE` | `server-postinstall.sh` اجرای ریشهٔ Patcher را در نصب/ارتقای DEB/RPM پوشش می‌دهد؛ حفظ کامل برند در Native UI Upgrade نیازمند کلید امضای اختصاصی Farman (`FARMAN_RELEASE_KEY`) و تصمیم مالک برای افزودن کلید عمومی به `internal/update/update.go:TrustedKeys` است |
+| C-F05 / D-F02 | Native Upgrade و حفظ برند | `PENDING_OPERATIONAL_ACCEPTANCE` | `server-postinstall.sh` اجرای ریشهٔ Patcher را در نصب/ارتقای DEB/RPM پوشش می‌دهد؛ حفظ برند در Native UI Upgrade هنوز اثبات نشده؛ کلید اختصاصی پیش‌نیاز نیست. ابتدا مسیر upstream امضاشده و اعمال مجدد برند و Patcher موجود بررسی شود |
 | C-F06 | اختلاف Source Patcher و Release | `FIXED_IN_SOURCE` | نسخه `providers/ghost/VERSION` به `1.2.0` افزایش یافت و از `farman-build.yml` بسته‌بندی و منتشر می‌شود |
 | C-F07 / D-F06 | اجرای خودکار Patcher | `FIXED_IN_SOURCE` | `ExecStartPost` غیرمجاز از `rmmzit-server.service` حذف و به hook استاندارد root در `packaging/linux/server-postinstall.sh` با `flock` و `-version` اصلاح‌شده منتقل شد |
 | C-F08 / D-F05 | Windows Transport و Portability | `FIXED_IN_SOURCE` | مسیر `D:\AI-LAB` از پیش‌فرض عمومی حذف شد (`C:\ProgramData\Farman\Ghost` قابل پیکربندی)؛ `invoke.ps1` و `ghost_route.py` از correlation ID به ازای هر درخواست و مسیر version-independent پشتیبانی می‌کنند |
@@ -58,3 +58,6 @@ Build/Release و sync، Installer/Upgrade، بسته‌بندی MCP موجود،
 - حذف اسکریپت‌های Upstream (`tools/release/*.sh`): `REJECTED_WITH_EVIDENCE`
 - امضای بسته Farman با فرض دسترسی به کلید خصوصی Upstream: `REJECTED_WITH_EVIDENCE`
 - اعلام تکمیل عملیاتی T14 بدون اجرای واقعی روی سرورها: `REJECTED_WITH_EVIDENCE`
+
+### اصلاح مسیر مالک (2026-12-24)
+REM-03: DEFERRED — کلید اختصاصی از مسیر بحرانی خارج شد. REM-04: OPEN — حفظ برند در ارتقای بومی با زنجیره اعتماد upstream بررسی شود. REM-05 تا REM-12 بدون وابستگی به Signing ادامه یابند. هیچ تغییر TrustedKeys یا Agent و هیچ حذف کنترل امضا انجام نشود.
