@@ -1,8 +1,8 @@
 {
-  "generated_at_utc": "2026-12-24T23:13:50.643673+00:00",
+  "generated_at_utc": "2026-12-24T23:17:12.135561+00:00",
   "mode": "audit",
   "project": "Farman (khosravimm/farman-rmm)",
-  "baseline_commit": "b79466713783d792f6504f79918682fdd1ab5801",
+  "baseline_commit": "6c9c085903024392181f882f7fcf0a6ce498564f",
   "dag": {
     "valid": true,
     "missing_refs": [],
@@ -380,7 +380,7 @@
         "T14-22"
       ],
       "command_hint": "gh workflow run farman-build.yml && gh run list --limit 5",
-      "detail": "Candidate جدید پس از اصلاح Native User Context، post-install و Ghost lifecycle منتظر CI و انتشار است."
+      "detail": "MCP 0.3.1 و Ghost Integration 1.2.1 در سورس main هستند؛ Build/Release پس از Gate CI مربوط به Commit 6c9c085 در انتظار است."
     },
     {
       "id": "T14-ACCEPTANCE",

@@ -1,6 +1,6 @@
 {
   "project": "Farman (khosravimm/farman-rmm)",
-  "baseline_commit": "b79466713783d792f6504f79918682fdd1ab5801",
+  "baseline_commit": "6c9c085903024392181f882f7fcf0a6ce498564f",
   "upstream_base_commit": "2c09c0cd5e6d4c442566b0bc225031e0917bd413",
   "delivery_bundle": {
     "id": "FRM-PRODUCT-DELIVERY-001",
@@ -339,7 +339,7 @@
       "evidence_level_required": "E2",
       "acceptance_criteria": "انتشار یک Candidate یکپارچه دارای باینری برنددار، DEB/RPM، MCP 0.3.0 و Ghost 1.2.0 همراه با پاس شدن Security/Scorecard/Build.",
       "command_hint": "gh workflow run farman-build.yml && gh run list --limit 5",
-      "status_detail": "Candidate جدید پس از اصلاح Native User Context، post-install و Ghost lifecycle منتظر CI و انتشار است."
+      "status_detail": "MCP 0.3.1 و Ghost Integration 1.2.1 در سورس main هستند؛ Build/Release پس از Gate CI مربوط به Commit 6c9c085 در انتظار است."
     },
     {
       "id": "T14-ACCEPTANCE",

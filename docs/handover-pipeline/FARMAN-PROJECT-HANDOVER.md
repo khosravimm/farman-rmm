@@ -978,6 +978,9 @@ farman-delivery-001/
 
 ## ۲۰. ادامه مأموریت تکمیل عملیاتی (2026-12-25)
 
+- **Current source HEAD:** `6c9c085903024392181f882f7fcf0a6ce498564f` (GitHub `main`؛ هنوز روی سرور نصب نشده است).
+- **Component versions in source:** Farman MCP `0.3.1`، Ghost Integration `1.2.1`.
+
 - اصلاح Windows Native User Context به API بومی `run_as=user` در MCP 0.3.1؛ اجرای قبلی با wrapper تحت SYSTEM برای Gate معتبر نیست.
 - اصلاح Ghost ensure scripts برای IPv4 و حذف schema probe از SYSTEM scheduled scripts.
 - ثبت شواهد F-12/F-16: صفر یافته در سطح عمومی مستندات؛ عدم وابستگی build/runtime به `audit/runtime-mcp`.

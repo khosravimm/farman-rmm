@@ -1,7 +1,7 @@
 # گزارش اجرای پایپلاین و ممیزی کارهای باقی‌مانده فرمان
 
-- **زمان اجرا (UTC):** `2026-12-24T23:13:50.643673+00:00`
-- **Commit مبنا:** `b79466713783d792f6504f79918682fdd1ab5801`
+- **زمان اجرا (UTC):** `2026-12-24T23:17:12.135561+00:00`
+- **Commit مبنا:** `6c9c085903024392181f882f7fcf0a6ce498564f`
 - **وضعیت کلی DAG:** `PASS` (19/19 تسک در 9 موج اجرایی)
 - **ممیزی سند انتقال دانش:** `PASS`
 - **یافته‌های محرمانگی `F-12`:** 0 نشانه (0 تکرار)
@@ -56,7 +56,7 @@
 | `REM-09` | `P2-FIX` | ایجنت عملیات | `FIXED_IN_SOURCE_PENDING_SCHEDULE_REVALIDATION` | چهار اسکریپت Native و ۷۶ زمان‌بندی ثبت شده‌اند؛ خطاهای Ensure Linux از تلاش IPv6 غیرقابل‌دسترسی و خطاهای Windows از tools/list غیرضروری در SYSTEM context بود؛ IPv4 اجباری و schema probe حذف شد؛ اجرای مجدد پس از انتشار لازم است. |
 | `REM-10` | `P3-RELEASE` | ایجنت برنامه‌نویس | `PARTIAL_E2_PENDING_NEW_RELEASE` | Checksum و provenance نسخه قبلی تأیید؛ gitleaks پس از baseline دو false-positive آزمایشی بدون یافته واقعی PASS؛ بسته جدید هنوز Build نشده. |
 | `REM-12` | `P3-DOCS-CLEANUP` | ایجنت تحلیل / ممیز فنی | `PASS_E2` | F-12 روی تمام سطح عمومی مستندات و workflowها صفر یافته؛ F-16: هیچ وابستگی build/runtime به audit/runtime-mcp یافت نشد. |
-| `REM-13` | `P3-RELEASE` | ایجنت عملیات | `PENDING_CI` | Candidate جدید پس از اصلاح Native User Context، post-install و Ghost lifecycle منتظر CI و انتشار است. |
+| `REM-13` | `P3-RELEASE` | ایجنت عملیات | `PENDING_CI` | MCP 0.3.1 و Ghost Integration 1.2.1 در سورس main هستند؛ Build/Release پس از Gate CI مربوط به Commit 6c9c085 در انتظار است. |
 | `T14-ACCEPTANCE` | `P4-GATE` | مالک پروژه / ایجنت عملیات | `PARTIAL_E2` | ۶ سناریوی قبلی معتبر؛ Windows Native User قبلی به‌دلیل SYSTEM wrapper از Gate حذف شد؛ نسخه 0.3.1 و Scripts-as-User admin setting برای پذیرش native لازم است. |
 | `T15-FINAL-DOCS` | `P5-CLOSURE` | ایجنت تحلیل / ممیز فنی | `PARTIAL` | ماتریس و handover به‌روزرسانی شده؛ نسخه نهایی فقط پس از بستن REMها و Gate کامل T14 صادر می‌شود. |
 
