@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Shared installer/updater for Ghost MCP schemas and routing version."""
 import argparse
-import os
 import json
+import os
 import re
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
-def read_tools(path):
+
+def read_tools(path: Path) -> list:
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     if isinstance(data, dict):
         data = data.get("tools", data)
@@ -30,10 +31,12 @@ def read_tools(path):
         names.add(name)
     return data
 
-def discover(command):
+
+def discover(command: Path) -> list:
+    import asyncio
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
-    import asyncio
+
     async def run():
         async with stdio_client(StdioServerParameters(command=str(command))) as (reader, writer):
             async with ClientSession(reader, writer) as session:
@@ -45,9 +48,11 @@ def discover(command):
                     cursor = page.nextCursor
                     if not cursor:
                         return tools
+
     return asyncio.run(run())
 
-def main():
+
+def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--bundle", type=Path, required=True)
     p.add_argument("--root", type=Path, default=Path("/opt/farman-mcp"))
@@ -59,6 +64,7 @@ def main():
     a = p.parse_args()
     if not re.fullmatch(r"\d+\.\d+\.\d+", a.version):
         raise ValueError("Invalid Ghost version")
+
     def obtain(file, binary):
         if bool(file) == bool(binary):
             p.error("Supply exactly one schema file or MCP binary per platform")
@@ -68,6 +74,7 @@ def main():
             path = Path(tmp) / "tools.json"
             path.write_text(json.dumps(discover(binary)), encoding="utf-8")
             return read_tools(path)
+
     win, linux = obtain(a.windows_tools, a.windows_mcp), obtain(a.linux_tools, a.linux_mcp)
     with tempfile.TemporaryDirectory(prefix="ghost-router-") as tmp:
         stage = Path(tmp)
@@ -75,22 +82,30 @@ def main():
         shutil.copy2(a.bundle / "install-component.sh", stage)
         skill = stage / "runtime/skills/ghost-native"
         for filename, tools in (("tools.json", win), ("linux-tools.json", linux)):
-            (skill / filename).write_text(json.dumps(tools, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+            (skill / filename).write_text(json.dumps(tools, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         route = stage / "runtime/ghost_route.py"
-        source = route.read_text()
+        source = route.read_text(encoding="utf-8")
         source = re.sub(r"(?<=Ghost\\)\d+\.\d+\.\d+(?=\\transport)", a.version, source)
         source = re.sub(r"(?<=/opt/farman/ghost/)\d+\.\d+\.\d+(?=/ghost-mcp)", a.version, source)
-        route.write_text(source)
-        text = (skill / "SKILL.md").read_text()
-        text = re.sub(r"(?m)^Ghost \d+\.\d+\.\d+[^\n]*", 
-            f"Ghost {a.version} through Farman native scripts. Windows: {len(win)} native tools; Linux: {len(linux)} prefixed tools. Consult the current tools.json and linux-tools.json for exact schemas. Existing routing defaults and device_id selection apply. Transport availability depends on the target installation.", text)
-        (skill / "SKILL.md").write_text(text)
+        source = re.sub(r"(?<=FARMAN_GHOST_VERSION', ')\d+\.\d+\.\d+(?=')", a.version, source)
+        route.write_text(source, encoding="utf-8")
+        text = (skill / "SKILL.md").read_text(encoding="utf-8")
+        text = re.sub(
+            r"(?m)^Ghost \d+\.\d+\.\d+[^\n]*",
+            f"Ghost {a.version} through Farman native scripts. Windows: {len(win)} native tools; Linux: {len(linux)} prefixed tools. Consult tools.json and linux-tools.json for exact schemas. Supply explicit device_id or configure FARMAN_GHOST defaults. Transport availability depends on the target installation.",
+            text,
+        )
+        (skill / "SKILL.md").write_text(text, encoding="utf-8")
         subprocess.run(["bash", str(stage / "install-component.sh"), str(stage), str(a.root)], check=True)
+
     marker = a.root / "skills/ghost-native/.active-version"
+    marker.parent.mkdir(parents=True, exist_ok=True)
     tmp_marker = marker.with_suffix(".tmp")
-    tmp_marker.write_text(a.version + "\n")
+    tmp_marker.write_text(a.version + "\n", encoding="utf-8")
+    tmp_marker.chmod(0o644)
     os.replace(tmp_marker, marker)
     print(f"Ghost {a.version}: Router and Skills updated; Windows={len(win)} Linux={len(linux)}")
+
 
 if __name__ == "__main__":
     main()

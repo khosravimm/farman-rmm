@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
-"""Synchronize native OS tags using the existing RMMZit inventory."""
+"""Synchronize native OS tags using the existing RMMZit inventory.
+
+Passes PostgreSQL credentials via libpq environment variables instead of argv
+(fixes C-F13 / D-F07).
+"""
 import os
 import subprocess
+from urllib.parse import unquote, urlparse
 
 SQL = """
 BEGIN;
@@ -30,5 +35,28 @@ SELECT t.id,t.name,count(dt.device_id) AS devices FROM tags t
 LEFT JOIN device_tags dt ON dt.tag_id=t.id
 WHERE t.name IN ('OS-Linux','OS-Windows') GROUP BY t.id,t.name ORDER BY t.name;
 """
+
+
+def pg_env(db_url: str) -> dict:
+    u = urlparse(db_url)
+    if u.scheme not in ("postgres", "postgresql") or not u.hostname:
+        raise ValueError("RMMZIT_DB must be a postgres:// URL")
+    env = dict(os.environ)
+    env["PGHOST"] = u.hostname
+    env["PGPORT"] = str(u.port or 5432)
+    if u.username:
+        env["PGUSER"] = unquote(u.username)
+    if u.password:
+        env["PGPASSWORD"] = unquote(u.password)
+    dbname = u.path.lstrip("/")
+    if dbname:
+        env["PGDATABASE"] = unquote(dbname)
+    q = dict(part.split("=", 1) for part in u.query.split("&") if "=" in part)
+    if "sslmode" in q:
+        env["PGSSLMODE"] = q["sslmode"]
+    return env
+
+
 if __name__ == "__main__":
-    subprocess.run(["psql","-X","-d",os.environ["RMMZIT_DB"],"-v","ON_ERROR_STOP=1","-f","-"],input=SQL,text=True,check=True)
+    env = pg_env(os.environ["RMMZIT_DB"])
+    subprocess.run(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "-"], input=SQL, env=env, text=True, check=True)
