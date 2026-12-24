@@ -1,6 +1,6 @@
 # Farman Architecture Baseline — FAB-001
-نسخه سند: 0.1.6 | تاریخ: 2026-12-24
-وضعیت: مرجع حاکم بر اصلاحات، با شکاف‌های شناخت صریح؛ پذیرش عملیاتی محصول هنوز باز است.
+نسخه سند: 0.2.0 | تاریخ: 2026-12-24
+وضعیت: قراردادهای یکپارچه‌سازی در مأموریت `FRM-PRODUCT-COMPLETION-001` به‌روزرسانی و پیاده‌سازی شدند؛ پذیرش عملیاتی T14 هنوز باز است.
 مالک: مالک پروژه فرمان | مسئول نگهداری: تحلیلگر/طراح
 مخزن یگانه: khosravimm/farman-rmm، شاخه main
 مبنای مطالعه: [23f796f7624d6a5a2ac04a9c974caf9f3bb9b6e5](https://github.com/khosravimm/farman-rmm/tree/23f796f7624d6a5a2ac04a9c974caf9f3bb9b6e5)
@@ -184,4 +184,5 @@ FAB-R03/R05، GAP-02/GAP-06: Job 620 / Task 746 / Run 711، exit 0، 43 ms، ب�
 | 0.1.4 | 2026-12-24 | تطابق SHA256 Controller و مطالعه Installer تاریخی Ghost |
 | 0.1.5 | 2026-12-24 | ثبت منشأ تاریخی نصب و قرارداد سرویس برای ممیزی مستقل |
 | 0.1.6 | 2026-12-24 | ثبت snapshot عملیاتی و بررسی پاکیزگی برای ممیزی مستقل |
+| 0.2.0 | 2026-12-24 | به‌روزرسانی قراردادهای یکپارچه‌سازی پس از FRM-PRODUCT-COMPLETION-001: بسته‌بندی یکپارچه DEB/RPM+MCP+Ghost در `farman-build.yml`، مسیر رسمی `farman-mcp/` v0.3.0 با صف‌بندی per-lane، Ghost component v1.2.0، انتقال hook به `server-postinstall.sh` (اجرای root)، انتشار خودکار بانک از طریق GitHub Actions، سخت‌سازی ACL و correlation ID ویندوز، و libpq env برای psql؛ پذیرش T14 و تصمیم کلید امضای Farman برای `TrustedKeys` باز است |
 نسخه سند مستقل از نسخه Farman و Ghost است. اصلاح شناخت/شواهد patch، توسعه قرارداد minor، تغییر مصوب معماری major؛ تاریخچه Git و این جدول حفظ شود.

@@ -34,3 +34,12 @@ Candidate [1.1.0-candidate.3](https://github.com/khosravimm/farman-rmm/releases/
 - T13: re-verified only (no rerun). Runs 550/551 confirm branded SHA256 `d92a6dd1...` unchanged, services/MCP active, `GHOST_PACKAGE_BASE_URL` persisted, 4 scripts/76 schedules present.
 - NC-02: `discover-release.py` now publishes verified local bank to `ghost-package-bank` when `GHOST_PACKAGE_BANK_GIT_DIR` is configured (existing git checkout/auth). Operational auto-push not activated on LAB-RMMZit (no git auth/checkout/env configured) — requires owner-provided existing auth.
 - NC-03: `post-install.sh` now installs standard systemd drop-in `rmmzit-server.service.d/farman-ghost-postinstall.conf` (ExecStartPost best-effort) so Patcher runs after RMMZit service restarts/upgrades; takes effect after deploying updated patcher once. Real UI-upgrade verification still pending. No core/DB/architecture change.
+
+## v1.2.0 completion update — 2026-12-24
+- Component version bumped to `1.2.0` (`providers/ghost/VERSION`).
+- Privileged `ExecStartPost` drop-in on the sandboxed `rmmzit-server.service` was removed and replaced by a root-level, `flock`-guarded hook in `packaging/linux/server-postinstall.sh` (covers both `packaging/install.sh` and native DEB/RPM root-helper upgrades).
+- Added `.github/workflows/ghost-package-bank.yml` to discover, double-verify (GitHub API digest + upstream `SHA256SUMS` when present), and auto-publish verified Ghost archives to `ghost-package-bank` without storing Git credentials on operational servers.
+- `ensure-linux.sh` and `ensure-windows.ps1` now verify installed binaries/hashes before downloading (eliminating hourly re-downloads) and support automatic repair.
+- Windows transport (`ensure-windows.ps1`, `register-transport.ps1`, `invoke.ps1`) defaults to `C:\ProgramData\Farman\Ghost` (no `D:\AI-LAB`), hardens ACLs with `icacls` (`SYSTEM`/`Administrators` only for binaries and scripts), and uses per-request correlation IDs (`request-<id>.json` → `call-<id>.json`).
+- `discover-release.py`, `sync-os-tags.py`, and `register-native.py` pass PostgreSQL credentials through `libpq` environment variables instead of argv.
+- Operational T14 acceptance remains pending.

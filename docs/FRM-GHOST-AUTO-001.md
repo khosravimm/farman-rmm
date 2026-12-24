@@ -180,3 +180,11 @@ Limitation: the drop-in takes effect after the updated Patcher is deployed once 
 
 ### Owner requirement — integrated branded deliverable (2026-12-24)
 The canonical repository `khosravimm/farman-rmm` must deliver the rebranded Farman product equipped with the existing Ghost Post-install Patcher, not an upstream RMMZit installation plus an independent patch. Build the branded source using the existing build process; install/upgrade the corresponding branded artifact; then execute the existing Patcher automatically against that installed branded version. Preserve upstream core behavior and existing integration architecture. Do not silently substitute an unbranded upstream binary or skip a required upgrade merely to preserve branding. The supported installation and upgrade paths must preserve both branding and Ghost integration. Reuse existing packaging/build/installer/Patcher mechanisms; no new component or independent release task is authorized by this requirement. Final T14 acceptance requires evidence of the branded running artifact, successful Patcher execution on that artifact, and operational Ghost integration after installation/upgrade. Source presence or syntax checks alone do not satisfy acceptance. Implementation and operational acceptance remain pending; this entry records the owner requirement only.
+
+### Completion update — FRM-PRODUCT-COMPLETION-001 — 2026-12-24
+Repository-side implementation for the integrated branded deliverable and Ghost component `1.2.0` is complete in source:
+- Branded `rmmzit-server` + DEB/RPM + `farman-mcp-0.3.0.tar.gz` + `farman-ghost-1.2.0.tar.gz` + `install.sh` + `COMPONENTS.json` are built by `.github/workflows/farman-build.yml`.
+- Automated Ghost bank publishing runs via `.github/workflows/ghost-package-bank.yml`.
+- Root package postinst hook (`packaging/linux/server-postinstall.sh`) replaces the sandboxed `rmmzit-server.service` `ExecStartPost` drop-in (removed by `post-install.sh` on upgrade).
+- `ensure-linux.sh`, `ensure-windows.ps1`, `register-transport.ps1`, `invoke.ps1`, `ghost_route.py`, `register-native.py`, `update-router-skills.py`, `discover-release.py`, and `sync-os-tags.py` are hardened and lab-independent.
+- Operational T14 acceptance remains open pending execution on live infrastructure. See [docs/INSTALL-UPGRADE.md](INSTALL-UPGRADE.md).
