@@ -46,7 +46,15 @@ id "$USER_NAME" >/dev/null 2>&1 || { echo "error: static user $USER_NAME could n
 
 # Safely migrate symlinked STATE_DIR (e.g. from DynamicUser=yes -> /var/lib/private/farman-mcp).
 if [[ -L "$STATE_DIR" ]]; then
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "$SERVICE"; then
+    systemctl stop "$SERVICE"
+  fi
   real_state_src=$(readlink -f "$STATE_DIR" || true)
+  if [[ -n "$real_state_src" && -d "$real_state_src" ]]; then
+    state_backup="${STATE_DIR}.pre-migrate.$(date -u +%Y%m%dT%H%M%SZ)"
+    cp -a "$real_state_src" "$state_backup"
+    echo "Saved pre-migration state backup: $state_backup"
+  fi
   tmp_state_dir=$(mktemp -d "${STATE_DIR}.migrate.XXXXXXXX")
   if [[ -n "$real_state_src" && -d "$real_state_src" ]]; then
     cp -a "$real_state_src"/. "$tmp_state_dir"/
@@ -189,6 +197,24 @@ set_env FARMAN_OAUTH_SCOPE "$SCOPE"
 set_env FARMAN_ALLOWED_HOSTS "$ALLOWED_HOSTS"
 set_env FARMAN_ALLOWED_ORIGINS "$ALLOWED_ORIGINS"
 
+migrate_legacy_env() {
+  local target="$1" legacy="$2"
+  local cur="" old=""
+  cur=$(grep -E "^${target}=" "$ENV_FILE" | tail -n1 | cut -d= -f2- || true)
+  old=$(grep -E "^${legacy}=" "$ENV_FILE" | tail -n1 | cut -d= -f2- || true)
+  if [[ ( -z "$cur" || "$cur" == *example.com* ) && -n "$old" && "$old" != *example.com* ]]; then
+    echo "info: migrating legacy $legacy to $target in $ENV_FILE" >&2
+    set_env "$target" "$old"
+  fi
+}
+migrate_legacy_env FARMAN_OIDC_ISSUER OIDC_ISSUER
+migrate_legacy_env FARMAN_OIDC_ISSUER LOGTO_ISSUER
+migrate_legacy_env FARMAN_OIDC_ISSUER MCP_ISSUER
+migrate_legacy_env FARMAN_MCP_RESOURCE MCP_RESOURCE
+migrate_legacy_env FARMAN_OAUTH_SCOPE OAUTH_SCOPE
+migrate_legacy_env FARMAN_ALLOWED_HOSTS ALLOWED_HOSTS
+migrate_legacy_env FARMAN_ALLOWED_ORIGINS ALLOWED_ORIGINS
+
 # Install RMMZit API token credential if supplied.
 if [[ -n "$RMMZIT_TOKEN_FILE" ]]; then
   [[ -f "$RMMZIT_TOKEN_FILE" ]] || { echo "error: token file not found: $RMMZIT_TOKEN_FILE" >&2; exit 1; }
@@ -221,7 +247,7 @@ if grep -q '^FARMAN_OIDC_ISSUER=.*example\.com' "$ENV_FILE" \
     exit 0
   fi
   echo "error: existing Farman MCP installation is missing valid OAuth configuration or $ETC_DIR/rmmzit-token; refusing to report success" >&2
-  exit 1
+  rollback
 fi
 
 if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
@@ -237,7 +263,7 @@ if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
   done
   if [[ "$active" -ne 1 ]]; then
     echo "error: service $SERVICE failed to become active within 10s" >&2
-    exit 1
+    rollback
   fi
 fi
 
