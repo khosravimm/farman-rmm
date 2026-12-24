@@ -4,3 +4,6 @@ e6aa74faea8e7b5bf595d9e8dc2e8fbda04bada4:packaging/install.sh:generic-api-key:25
 740cd97c367d09696019aa23d7bd654d31cde848:packaging/appliance/build-iso.sh:generic-api-key:24
 # The public upstream Ed25519 release-signing key in install.sh (moved to line 59 in 564fc37; not a secret).
 564fc3796f0bffeb99fe61a213d2e2d65166cf49:packaging/install.sh:generic-api-key:59
+# Test-only PEM fixtures: a SAML certificate (not a private key) and a deliberately truncated EC key used by redaction tests.
+7ca8387eab18f2c6d4b476181c884e1106e94f7c:internal/web/fuzz_internal_test.go:private-key:137
+dece3586f6f0bcd6b8278e3b47cdb4d42e488094:internal/web/diagnostics_internal_test.go:private-key:15
