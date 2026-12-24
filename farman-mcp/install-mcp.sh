@@ -34,32 +34,57 @@ done
 [[ "$(id -u)" == "0" ]] || { echo "error: run as root" >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "error: python3 is required" >&2; exit 1; }
 
-if ! getent passwd "$USER_NAME" >/dev/null; then
-  useradd --system --home-dir "$STATE_DIR" --shell /usr/sbin/nologin "$USER_NAME" 2>/dev/null \
-    || useradd --system --home-dir "$STATE_DIR" --shell /sbin/nologin "$USER_NAME"
+# Ensure persistent static group and user exist (prevents systemd 217/USER).
+if ! grep -q "^${USER_NAME}:" /etc/group; then
+  groupadd --system "$USER_NAME"
+fi
+if ! grep -q "^${USER_NAME}:" /etc/passwd; then
+  useradd --system --gid "$USER_NAME" --home-dir "$STATE_DIR" --no-create-home --shell /usr/sbin/nologin "$USER_NAME" 2>/dev/null \
+    || useradd --system --gid "$USER_NAME" --home-dir "$STATE_DIR" --no-create-home --shell /sbin/nologin "$USER_NAME"
+fi
+id "$USER_NAME" >/dev/null 2>&1 || { echo "error: static user $USER_NAME could not be resolved" >&2; exit 1; }
+
+# Safely migrate symlinked STATE_DIR (e.g. from DynamicUser=yes -> /var/lib/private/farman-mcp).
+if [[ -L "$STATE_DIR" ]]; then
+  real_state_src=$(readlink -f "$STATE_DIR" || true)
+  tmp_state_dir=$(mktemp -d "${STATE_DIR}.migrate.XXXXXXXX")
+  if [[ -n "$real_state_src" && -d "$real_state_src" ]]; then
+    cp -a "$real_state_src"/. "$tmp_state_dir"/
+  fi
+  rm -f "$STATE_DIR"
+  mv "$tmp_state_dir" "$STATE_DIR"
 fi
 
 install -d -m 0755 -o root -g "$USER_NAME" "$ROOT" "$ROOT/skills"
 install -d -m 0700 -o "$USER_NAME" -g "$USER_NAME" "$STATE_DIR"
+chown -R "$USER_NAME:$USER_NAME" "$STATE_DIR"
+chmod 0700 "$STATE_DIR"
 install -d -m 0750 -o root -g "$USER_NAME" "$ETC_DIR"
 
-# Backup existing Python source and manifest before upgrade.
+# Backup existing Python source, config, env, systemd unit, and manifest before upgrade.
+WAS_INSTALLED=0
 BACKUP=""
-if [[ -f "$ROOT/farman-controller.py" ]]; then
+if [[ -f "$ROOT/farman-controller.py" || -f "/etc/systemd/system/${SERVICE}.service" ]]; then
+  WAS_INSTALLED=1
   BACKUP=$(mktemp -d "$ROOT/.mcp-backup.XXXXXXXX")
-  for f in farman-controller.py rmmzit_adapter.py farman_sequence.py farman_task_reconcile.py farman_recovery_migration.py farman_token_verifier.py; do
+  for f in farman-controller.py rmmzit_adapter.py farman_sequence.py farman_task_reconcile.py farman_recovery_migration.py farman_token_verifier.py VERSION requirements.txt install-mcp.sh; do
     [[ -f "$ROOT/$f" ]] && cp -a "$ROOT/$f" "$BACKUP/"
   done
   [[ -f "$ROOT/skills/manifest.json" ]] && cp -a "$ROOT/skills/manifest.json" "$BACKUP/"
+  [[ -f "$ETC_DIR/farman-mcp.env" ]] && cp -a "$ETC_DIR/farman-mcp.env" "$BACKUP/farman-mcp.env"
+  [[ -f "/etc/systemd/system/${SERVICE}.service" ]] && cp -a "/etc/systemd/system/${SERVICE}.service" "$BACKUP/${SERVICE}.service"
 fi
 
 rollback() {
   trap - ERR
   if [[ -n "$BACKUP" && -d "$BACKUP" ]]; then
-    for f in farman-controller.py rmmzit_adapter.py farman_sequence.py farman_task_reconcile.py farman_recovery_migration.py farman_token_verifier.py; do
+    for f in farman-controller.py rmmzit_adapter.py farman_sequence.py farman_task_reconcile.py farman_recovery_migration.py farman_token_verifier.py VERSION requirements.txt install-mcp.sh; do
       [[ -f "$BACKUP/$f" ]] && cp -a "$BACKUP/$f" "$ROOT/$f"
     done
     [[ -f "$BACKUP/manifest.json" ]] && cp -a "$BACKUP/manifest.json" "$ROOT/skills/manifest.json"
+    [[ -f "$BACKUP/farman-mcp.env" ]] && cp -a "$BACKUP/farman-mcp.env" "$ETC_DIR/farman-mcp.env"
+    [[ -f "$BACKUP/${SERVICE}.service" ]] && cp -a "$BACKUP/${SERVICE}.service" "/etc/systemd/system/${SERVICE}.service"
+    systemctl daemon-reload >/dev/null 2>&1 || true
     systemctl restart "$SERVICE" >/dev/null 2>&1 || true
     echo "error: MCP install/upgrade failed; rolled back from $BACKUP" >&2
   fi
@@ -145,6 +170,12 @@ fi
 set_env() {
   local k="$1" v="$2"
   [[ -n "$v" ]] || return 0
+  local cur=""
+  cur=$(grep -E "^${k}=" "$ENV_FILE" | tail -n1 | cut -d= -f2- || true)
+  if [[ -n "$cur" && "$cur" != *example.com* && "$v" == *example.com* ]]; then
+    echo "warning: preserving existing non-placeholder value for $k in $ENV_FILE (ignoring example.com override)" >&2
+    return 0
+  fi
   local tmp
   tmp=$(mktemp)
   grep -v "^${k}=" "$ENV_FILE" > "$tmp" || true
@@ -181,16 +212,33 @@ if [[ -d /etc/systemd/system ]]; then
 fi
 
 # Only start/restart service when required config & credential exist.
-if grep -q '^FARMAN_OIDC_ISSUER=https://mcp.example.com' "$ENV_FILE" || [[ ! -f "$ETC_DIR/rmmzit-token" ]]; then
-  echo "Farman MCP files installed at $ROOT (awaiting deployment-specific $ENV_FILE and $ETC_DIR/rmmzit-token before service start)."
-  trap - ERR
-  exit 0
+if grep -q '^FARMAN_OIDC_ISSUER=.*example\.com' "$ENV_FILE" \
+  || grep -q '^FARMAN_MCP_RESOURCE=.*example\.com' "$ENV_FILE" \
+  || [[ ! -f "$ETC_DIR/rmmzit-token" ]]; then
+  if [[ "$WAS_INSTALLED" -eq 0 ]]; then
+    echo "Farman MCP files installed at $ROOT (awaiting deployment-specific $ENV_FILE and $ETC_DIR/rmmzit-token before service start)."
+    trap - ERR
+    exit 0
+  fi
+  echo "error: existing Farman MCP installation is missing valid OAuth configuration or $ETC_DIR/rmmzit-token; refusing to report success" >&2
+  exit 1
 fi
 
 if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
   systemctl enable "$SERVICE" >/dev/null 2>&1 || true
   systemctl restart "$SERVICE"
-  systemctl is-active --quiet "$SERVICE"
+  active=0
+  for _ in $(seq 1 10); do
+    if systemctl is-active --quiet "$SERVICE"; then
+      active=1
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$active" -ne 1 ]]; then
+    echo "error: service $SERVICE failed to become active within 10s" >&2
+    exit 1
+  fi
 fi
 
 trap - ERR
