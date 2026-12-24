@@ -49,6 +49,8 @@ def build_script_bodies(bundle: Path, base_url: str, linux_root: str, windows_ro
     windows = (bundle / "lifecycle/ensure-windows.ps1").read_text(encoding="utf-8")
     invoke_path = bundle / "runtime/windows/transport/invoke.ps1"
     invoke_b64 = enc(invoke_path.read_text(encoding="utf-8")) if invoke_path.is_file() else ""
+    reg_path = bundle / "runtime/windows/register-transport.ps1"
+    reg_b64 = enc(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else ""
 
     linux_body = (
         "set -eu\n"
@@ -114,6 +116,18 @@ GHOST_SCHEMA_PY
         )
     else:
         windows_body += "& (Join-Path $w 'ensure.ps1') -Manifest (Join-Path $w 'release.json') -Root $root\n"
+    reg_block = (
+        f"[IO.File]::WriteAllBytes((Join-Path $w 'register-transport.ps1'), [Convert]::FromBase64String('{reg_b64}')); "
+        "if (-not [string]::IsNullOrWhiteSpace($env:FARMAN_GHOST_INTERACTIVE_USER)) { "
+        "& (Join-Path $w 'register-transport.ps1') -Root $root -InteractiveUser $env:FARMAN_GHOST_INTERACTIVE_USER "
+        "} else { "
+        "Write-Output 'Skipping register-transport.ps1: FARMAN_GHOST_INTERACTIVE_USER not set' "
+        "}; "
+        if reg_b64
+        else ""
+    )
+    if reg_block:
+        windows_body += f"{reg_block}\n"
 
     windows_body += r"""
 $v = (Get-Content (Join-Path $w 'release.json') -Raw | ConvertFrom-Json).upstream_version
