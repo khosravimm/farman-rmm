@@ -59,6 +59,15 @@ function Set-TransportAcl([string]$TransportDir, [string]$User) {
   if ($LASTEXITCODE -ne 0) {
     throw "Failed to set ACL on $TransportDir (icacls exit $LASTEXITCODE)"
   }
+  $invokeFile = Join-Path $TransportDir 'invoke.ps1'
+  if (Test-Path -LiteralPath $invokeFile) {
+    $invokeArgs = @($invokeFile, '/inheritance:r', '/grant:r', '*S-1-5-18:F', '*S-1-5-32-544:F')
+    if (-not [string]::IsNullOrWhiteSpace($User)) {
+      $invokeArgs += "${User}:RX"
+    }
+    & icacls.exe @invokeArgs | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "icacls invoke.ps1 failed ($LASTEXITCODE)" }
+  }
 }
 
 New-Item -ItemType Directory -Path $Root -Force | Out-Null
@@ -167,15 +176,16 @@ try {
   }
 
   # Provision version-independent transport directory & invoke.ps1 when supplied (fixes C-F08/D-F05).
+  $activeFile = Join-Path $Root 'active-version.txt'
+  Set-Content -LiteralPath $activeFile -Value $v -Encoding UTF8
   $transportDir = Join-Path $Root 'transport'
   if (-not [string]::IsNullOrWhiteSpace($TransportInvokePath) -and (Test-Path -LiteralPath $TransportInvokePath)) {
     New-Item -ItemType Directory -Path $transportDir -Force | Out-Null
     Copy-Item -LiteralPath $TransportInvokePath -Destination (Join-Path $transportDir 'invoke.ps1') -Force
     Set-TransportAcl -TransportDir $transportDir -User $InteractiveUser
-    # Update active version marker for version-independent transport lookup.
-    $activeFile = Join-Path $Root 'active-version.txt'
-    Set-Content -LiteralPath $activeFile -Value $v -Encoding UTF8
     Write-Output "Ghost transport updated at $transportDir (active=$v)"
+  } else {
+    Write-Output "Ghost active version updated at $activeFile (active=$v)"
   }
 } finally {
   $lock.Dispose()
