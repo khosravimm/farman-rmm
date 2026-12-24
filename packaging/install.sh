@@ -417,13 +417,64 @@ done
 if [ "$SERVER_OK" != 1 ]; then
     start_errors "$STARTED"
     if [ -n "$PREV_BIN_BACKUP" ] && [ -f "$PREV_BIN_BACKUP" ]; then
-        warn "Restoring previous /usr/bin/rmmzit-server binary after failed restart"
+        warn "Stopping rmmzit-server and restoring previous /usr/bin/rmmzit-server binary after failed restart"
+        systemctl stop rmmzit-server || true
         install -m 0755 "$PREV_BIN_BACKUP" /usr/bin/rmmzit-server
-        systemctl restart rmmzit-server || true
-        if [ -n "$DB_BACKUP_PATH" ]; then
-            warn "if database migrations ran during the failed start, verify schema compatibility or restore $DB_BACKUP_PATH (e.g. pg_restore --clean --if-exists) before relying on the rolled-back binary"
+        if [ -n "$DB_BACKUP_PATH" ] && [ -f "$DB_BACKUP_PATH" ] && command -v pg_restore >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+            warn "Restoring pre-upgrade PostgreSQL backup from $DB_BACKUP_PATH"
+            _restore_rc=0
+            python3 - "$DB_BACKUP_PATH" <<'PYEOF' || _restore_rc=$?
+import os, subprocess, sys
+from urllib.parse import parse_qs, unquote, urlsplit
+
+dump_path = sys.argv[1]
+db_url = ""
+with open("/etc/rmmzit/server.env", "r", encoding="utf-8") as fh:
+    for raw in fh:
+        if raw.startswith("RMMZIT_DB="):
+            db_url = raw.split("=", 1)[1].strip().strip('"').strip("'")
+            break
+if not db_url:
+    sys.exit(2)
+
+parts = urlsplit(db_url)
+env = os.environ.copy()
+if parts.hostname:
+    env["PGHOST"] = parts.hostname
+if parts.port:
+    env["PGPORT"] = str(parts.port)
+if parts.username is not None:
+    env["PGUSER"] = unquote(parts.username)
+if parts.password is not None:
+    env["PGPASSWORD"] = unquote(parts.password)
+db_name = unquote(parts.path.lstrip("/"))
+if db_name:
+    env["PGDATABASE"] = db_name
+else:
+    sys.exit(3)
+qs = parse_qs(parts.query)
+if "sslmode" in qs and qs["sslmode"]:
+    env["PGSSLMODE"] = qs["sslmode"][0]
+if "options" in qs and qs["options"]:
+    env["PGOPTIONS"] = qs["options"][0]
+
+rc = subprocess.run(
+    ["pg_restore", "--clean", "--if-exists", "--no-owner", "--no-acl", "-d", db_name, dump_path],
+    env=env,
+    stderr=subprocess.DEVNULL,
+).returncode
+sys.exit(0 if rc == 0 else 1)
+PYEOF
+            if [ "$_restore_rc" -eq 0 ]; then
+                warn "Pre-upgrade PostgreSQL backup restored; restarting rolled-back rmmzit-server"
+                systemctl restart rmmzit-server || true
+            else
+                warn "PostgreSQL restore from $DB_BACKUP_PATH failed (exit $_restore_rc); leaving rmmzit-server stopped to avoid binary/DB schema mismatch"
+                die "the console did not start and DB rollback failed; rmmzit-server was left stopped (see: journalctl -u rmmzit-server)"
+            fi
         else
-            warn "no verified pre-upgrade DB backup was recorded; verify PostgreSQL schema compatibility before relying on the rolled-back binary"
+            warn "no verified pre-upgrade DB backup or restore tool available; leaving rmmzit-server stopped to avoid binary/DB schema mismatch"
+            die "the console did not start and atomic DB rollback could not run; rmmzit-server was left stopped (see: journalctl -u rmmzit-server)"
         fi
     fi
     die "the console did not start; see: journalctl -u rmmzit-server"
