@@ -7,6 +7,9 @@ $mcpExe = Join-Path $root 'bin\ghost-mcp.exe'
 $activeFile = Join-Path $root 'active-version.txt'
 if (!(Test-Path -LiteralPath $mcpExe) -and (Test-Path -LiteralPath $activeFile)) {
   $ver = (Get-Content -LiteralPath $activeFile -Raw).Trim()
+  if ($ver -notmatch '^\d+\.\d+\.\d+$') {
+    throw "Invalid active-version.txt content: '$ver'"
+  }
   $mcpExe = Join-Path $root "$ver\bin\ghost-mcp.exe"
 }
 
