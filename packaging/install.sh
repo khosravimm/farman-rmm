@@ -170,6 +170,69 @@ if [ "$FRESH" = 0 ] && [ -x /usr/bin/rmmzit-server ]; then
     PREV_BIN_BACKUP="$WORK/rmmzit-server.prev"
     cp -a /usr/bin/rmmzit-server "$PREV_BIN_BACKUP"
 fi
+DB_BACKUP_PATH=""
+if [ "$FRESH" = 0 ] && [ -r /etc/rmmzit/server.env ]; then
+    if command -v pg_dump >/dev/null 2>&1; then
+        mkdir -p /var/cache/rmmzit/backups
+        chmod 0700 /var/cache/rmmzit/backups
+        _ts=$(date -u +%Y%m%dT%H%M%SZ)
+        _db_dump="/var/cache/rmmzit/backups/pre-upgrade-${_ts}.dump"
+        _pg_rc=0
+      python3 - "$_db_dump" <<'PYEOF' || _pg_rc=$?
+import os, subprocess, sys
+from urllib.parse import parse_qs, unquote, urlsplit
+
+dump_path = sys.argv[1]
+db_url = ""
+with open("/etc/rmmzit/server.env", "r", encoding="utf-8") as fh:
+    for raw in fh:
+        if raw.startswith("RMMZIT_DB="):
+            db_url = raw.split("=", 1)[1].strip().strip('"').strip("'")
+            break
+if not db_url:
+    sys.exit(2)
+
+parts = urlsplit(db_url)
+env = os.environ.copy()
+if parts.hostname:
+    env["PGHOST"] = parts.hostname
+if parts.port:
+    env["PGPORT"] = str(parts.port)
+if parts.username is not None:
+    env["PGUSER"] = unquote(parts.username)
+if parts.password is not None:
+    env["PGPASSWORD"] = unquote(parts.password)
+db_name = unquote(parts.path.lstrip("/"))
+if db_name:
+    env["PGDATABASE"] = db_name
+qs = parse_qs(parts.query)
+if "sslmode" in qs and qs["sslmode"]:
+    env["PGSSLMODE"] = qs["sslmode"][0]
+if "options" in qs and qs["options"]:
+    env["PGOPTIONS"] = qs["options"][0]
+
+rc = subprocess.run(
+    ["pg_dump", "-Fc", "-f", dump_path],
+    env=env,
+    stderr=subprocess.DEVNULL,
+).returncode
+sys.exit(0 if rc == 0 else 1)
+PYEOF
+        if [ "$_pg_rc" -eq 0 ]; then
+            chmod 0600 "$_db_dump"
+            DB_BACKUP_PATH="$_db_dump"
+            say "Saved pre-upgrade PostgreSQL backup: $DB_BACKUP_PATH"
+        elif [ "$_pg_rc" -ne 2 ]; then
+            rm -f "$_db_dump"
+            warn "pre-upgrade PostgreSQL backup failed; binary-only rollback may be incompatible after schema migrations"
+        else
+            rm -f "$_db_dump"
+        fi
+        unset _ts _db_dump _pg_rc
+    else
+        warn "pg_dump not found; pre-upgrade PostgreSQL backup skipped (binary-only rollback may be incompatible after schema migrations)"
+    fi
+fi
 
 SIGNED_VERIFIED=0
 COMPONENTS_FILE=""
@@ -341,6 +404,11 @@ if [ "$SERVER_OK" != 1 ]; then
         warn "Restoring previous /usr/bin/rmmzit-server binary after failed restart"
         install -m 0755 "$PREV_BIN_BACKUP" /usr/bin/rmmzit-server
         systemctl restart rmmzit-server || true
+        if [ -n "$DB_BACKUP_PATH" ]; then
+            warn "if database migrations ran during the failed start, restore DB backup $DB_BACKUP_PATH before relying on the rolled-back binary"
+        else
+            warn "no pre-upgrade DB backup was recorded; verify PostgreSQL schema compatibility before relying on the rolled-back binary"
+        fi
     fi
     die "the console did not start; see: journalctl -u rmmzit-server"
 fi
