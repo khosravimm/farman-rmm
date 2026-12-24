@@ -96,7 +96,7 @@ def farman_list_devices() -> list:
     """Read registered devices through the authenticated RMMZit API."""
     return adapter().inventory()
 
-def _wrap_execution_context(shell: str, script: str, execution_context: str, target_user: str | None) -> str:
+def _wrap_execution_context(shell: str, script: str, execution_context: str, target_user: str | None, timeout: int = 1500) -> str:
     ctx = (execution_context or "system").strip().lower()
     if ctx not in ("system", "user"):
         raise ValueError("execution_context must be 'system' or 'user'")
@@ -149,7 +149,10 @@ def _wrap_execution_context(shell: str, script: str, execution_context: str, tar
         "$codeFile=Join-Path $base 'exitcode.txt'\n"
         "$taskName='Farman-UserExec-' + $id\n"
         f"$userCode=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{payload_b64}'))\n"
-        "$wrapper = \"try { `$o = & { `n\" + $userCode + \"`n } *>&1 | Out-String; [IO.File]::WriteAllText('$outFile', `$o, [Text.Encoding]::UTF8); [IO.File]::WriteAllText('$codeFile', '0', [Text.Encoding]::UTF8) } catch { [IO.File]::WriteAllText('$outFile', `$_.ToString(), [Text.Encoding]::UTF8); [IO.File]::WriteAllText('$codeFile', '1', [Text.Encoding]::UTF8) }\"\n"
+        "$payloadFile=Join-Path $base 'payload.ps1'\n"
+        "$errFile=Join-Path $base 'stderr.txt'\n"
+        "[IO.File]::WriteAllText($payloadFile, $userCode, [Text.Encoding]::UTF8)\n"
+        "$wrapper = @'\ntry {\n $base=$PSScriptRoot\n $payload=Join-Path $base 'payload.ps1'\n $p=Start-Process powershell.exe -ArgumentList ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"'+$payload+'\"') -RedirectStandardOutput (Join-Path $base 'stdout.txt') -RedirectStandardError (Join-Path $base 'stderr.txt') -Wait -PassThru\n [IO.File]::WriteAllText((Join-Path $base 'exitcode.txt'),[string]$p.ExitCode)\n} catch { [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'stderr.txt'),$_.ToString()); [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'exitcode.txt'),'1') }\n'@\n"
         "[IO.File]::WriteAllText($scriptFile, $wrapper, [Text.Encoding]::UTF8)\n"
         "& icacls.exe $base /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' \"${targetUser}:(OI)(CI)M\" | Out-Null\n"
         "if ($LASTEXITCODE -ne 0) { throw 'Failed to set ACL on user execution directory' }\n"
@@ -158,13 +161,14 @@ def _wrap_execution_context(shell: str, script: str, execution_context: str, tar
         "  $p = New-ScheduledTaskPrincipal -UserId $targetUser -LogonType Interactive -RunLevel Limited\n"
         "  Register-ScheduledTask -TaskName $taskName -Action $a -Principal $p -Force | Out-Null\n"
         "  Start-ScheduledTask -TaskName $taskName\n"
-        "  $deadline=(Get-Date).AddSeconds(300)\n"
+        f"  $deadline=(Get-Date).AddSeconds({int(timeout)})\n"
         "  while((Get-Date) -lt $deadline) {\n"
         "    if (Test-Path -LiteralPath $codeFile) { break }\n"
         "    Start-Sleep -Milliseconds 300\n"
         "  }\n"
         "  if (-not (Test-Path -LiteralPath $codeFile)) { throw 'Timed out waiting for interactive user execution (check active user session)' }\n"
         "  if (Test-Path -LiteralPath $outFile) { Write-Output (Get-Content -LiteralPath $outFile -Raw -Encoding UTF8) }\n"
+        "  if (Test-Path -LiteralPath $errFile) { [Console]::Error.WriteLine((Get-Content -LiteralPath $errFile -Raw)) }\n"
         "  $ec = [int]((Get-Content -LiteralPath $codeFile -Raw).Trim())\n"
         "  exit $ec\n"
         "} finally {\n"
@@ -198,7 +202,7 @@ def farman_submit_script(
     """
     if device_id <= 0 or shell not in ("bash", "powershell") or not script.strip() or timeout <= 0 or not idempotency_key.strip():
         raise ValueError("Invalid script submission parameters")
-    wrapped_script = _wrap_execution_context(shell, script, execution_context, target_user)
+    wrapped_script = _wrap_execution_context(shell, script, execution_context, target_user, timeout)
     return sequence.enqueue(connect, device_id, shell, wrapped_script, timeout, idempotency_key, lane=lane, depends_on=depends_on)
 
 

@@ -52,13 +52,24 @@ def _ps_quote(value: str) -> str:
     return value.replace("'", "''")
 
 
-def build_windows_script(transport_dir: str, task_name: str, req_b64: str, req_id: str, wait_seconds: int) -> str:
+def build_windows_script(transport_dir: str, task_name: str, req_b64: str, req_id: str, wait_seconds: int, target_user: str | None = None) -> str:
     """Build PowerShell wrapper using per-request correlation IDs and bounded wait."""
     safe_dir = _ps_quote(transport_dir)
     safe_task = _ps_quote(task_name)
+    identity_check = ""
+    if target_user:
+        safe_user = _ps_quote(target_user)
+        identity_check = (
+            f"$requested='{safe_user}'\n"
+            f"$principal=(Get-ScheduledTask -TaskName '{safe_task}').Principal.UserId\n"
+            "$requestedSid=([System.Security.Principal.NTAccount]::new($requested)).Translate([System.Security.Principal.SecurityIdentifier]).Value\n"
+            "$actualSid=([System.Security.Principal.NTAccount]::new($principal)).Translate([System.Security.Principal.SecurityIdentifier]).Value\n"
+            "if($requestedSid -ne $actualSid){throw 'Requested user does not match registered Ghost interactive user'}\n"
+        )
     safe_id = re.sub(r"[^a-zA-Z0-9-]", "", req_id)
     return (
         "$ErrorActionPreference='Stop'\n"
+        + identity_check +
         f"$d='{safe_dir}'\n"
         f"$id='{safe_id}'\n"
         "$reqPath=Join-Path $d \"request-$id.json\"\n"
@@ -180,7 +191,7 @@ def build_linux_script(
         "  try: p.wait(timeout=5)\n"
         "  except subprocess.TimeoutExpired: p.kill()\n"
     )
-    if execution_context == "system" or not target_user:
+    if execution_context == "system":
         return (
             "set -euo pipefail\n"
             "python3 - <<'PY'\n"
@@ -189,7 +200,7 @@ def build_linux_script(
         )
     if execution_context != "user":
         raise ValueError(f"Unsupported execution_context: {execution_context!r}")
-    user = str(target_user).strip()
+    user = (target_user or "").strip()
     if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user):
         raise ValueError(f"Invalid Linux target_user: {target_user!r}")
     py_b64 = base64.b64encode(py_body.encode("utf-8")).decode("ascii")
@@ -265,7 +276,7 @@ def install(mcp, enqueue, status, result, root):
             if execution_context == "system":
                 script = build_windows_system_script(win_root, req_b64)
             else:
-                script = build_windows_script(_win_transport_dir(), task_name, req_b64, req_id, max(10, timeout - 15))
+                script = build_windows_script(_win_transport_dir(), task_name, req_b64, req_id, max(10, timeout - 15), target_user=target_user)
             # Unique idempotency key per distinct tool call prevents accidental replay of side-effectful calls.
             j = enqueue(chosen, "powershell", script, timeout, f"ghost-win-{req_id}")
             if j.get("error"):
