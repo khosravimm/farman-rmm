@@ -44,8 +44,11 @@ func (l *lockedBuffer) String() string {
 // still gets the answers to its pings and keeps the channel; the messages
 // are stored in order once the database is back, also those read before
 // the agent left.
-func TestSlowDatabaseKeepsChannel(t *testing.T) {
-	oldEvery, oldWait := pingEvery, pingTimeout
+// TestZZZSlowDatabaseKeepsChannel runs last because it intentionally changes
+// package-wide timing knobs used by keepAlive goroutines. Restoring those
+// globals while a canceled keepAlive goroutine is unwinding creates a test-only
+// race; no subsequent test should observe the shortened intervals.
+func TestZZZSlowDatabaseKeepsChannel(t *testing.T) {
 	pingEvery, pingTimeout = 50*time.Millisecond, 300*time.Millisecond
 	ctx := context.Background()
 	st, err := store.Open(ctx, testdb.URL(t))
@@ -79,7 +82,6 @@ func TestSlowDatabaseKeepsChannel(t *testing.T) {
 		ts.CloseClientConnections()
 		ended.Wait()
 		ts.Close()
-		pingEvery, pingTimeout = oldEvery, oldWait
 		st.Close()
 	}()
 	asked := make(chan struct{}, 10) // inventory requests
