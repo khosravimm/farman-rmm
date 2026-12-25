@@ -199,7 +199,7 @@ func (s *Server) handleRDSocket(w http.ResponseWriter, r *http.Request) {
 	// Pings keep both legs alive while the screen does not change and
 	// nothing is typed: NAT routers and firewalls drop idle connections
 	// after a few minutes.
-	go keepAlive(ctx, bws, nil)
+	keepAlive(ctx, bws, nil)
 	// The helper answers pings only once it serves the screen: while it waits
 	// for the user's consent it reads nothing, so its pings start with the
 	// first screen frame.
@@ -209,6 +209,7 @@ func (s *Server) handleRDSocket(w http.ResponseWriter, r *http.Request) {
 	s.log.Info("remote desktop session started", "device", d.ID, "user", u.Username, "session", sess.id)
 
 	var bytesDown atomic.Int64
+	var asking atomic.Bool           // the user of the computer is being asked; no picture since
 	var clipIn, clipOut atomic.Int64 // clipboard texts to and from the remote computer
 	errc := make(chan error, 2)
 	go func() { // agent → browser
@@ -220,7 +221,8 @@ func (s *Server) handleRDSocket(w http.ResponseWriter, r *http.Request) {
 			}
 			bytesDown.Add(int64(len(data)))
 			if typ == websocket.MessageBinary {
-				agentPings.Do(func() { go keepAlive(ctx, aws, nil) })
+				asking.Store(false)
+				agentPings.Do(func() { keepAlive(ctx, aws, nil) })
 			}
 			if typ == websocket.MessageText && (bytes.Contains(data, []byte(`"t":"error"`)) || bytes.Contains(data, []byte(`"t":"wait"`))) {
 				switch {
@@ -228,6 +230,9 @@ func (s *Server) handleRDSocket(w http.ResponseWriter, r *http.Request) {
 					s.audit(r, "rd.refused", "device:"+strconv.FormatInt(d.ID, 10), "the user of %q refused remote desktop session %s", d.Hostname, sess.id)
 				case consent && bytes.Contains(data, []byte(msgConsentTimeout)):
 					s.audit(r, "rd.unanswered", "device:"+strconv.FormatInt(d.ID, 10), "the user of %q did not answer remote desktop session %s", d.Hostname, sess.id)
+				}
+				if bytes.Contains(data, []byte(`"t":"wait"`)) {
+					asking.Store(true)
 				}
 				data = translateReply(data, lang) // the helper writes English
 			}
@@ -259,6 +264,9 @@ func (s *Server) handleRDSocket(w http.ResponseWriter, r *http.Request) {
 			t := inputType(data)
 			if viewOnly && !proto.ViewOnlyInput(t) {
 				continue // view only: no mouse, keys, text, clipboard or files
+			}
+			if t == "cad" && asking.Load() {
+				continue // its screen would cover the question
 			}
 			if t == "cad" && s.sendCAD(ctx, d, u.Username) {
 				// The agent service sends Ctrl+Alt+Del (Windows accepts it

@@ -54,22 +54,28 @@ func (s *Store) DeleteVulnSources(ctx context.Context, prefix string) error {
 	return err
 }
 
-// VulnDetails returns the cached details of vulnerabilities fetched after
-// since, by ID.
-func (s *Store) VulnDetails(ctx context.Context, ids []string, since time.Time) (map[string]json.RawMessage, error) {
-	rows, err := s.db.Query(ctx, `SELECT id, data FROM vuln_details WHERE id = ANY($1) AND fetched_at > $2`, ids, since)
+// VulnDetail is the cached detail of a vulnerability and when it was fetched.
+type VulnDetail struct {
+	Data json.RawMessage
+	At   time.Time
+}
+
+// VulnDetails returns the cached details of vulnerabilities by ID.
+func (s *Store) VulnDetails(ctx context.Context, ids []string) (map[string]VulnDetail, error) {
+	rows, err := s.db.Query(ctx, `SELECT id, data, fetched_at FROM vuln_details WHERE id = ANY($1)`, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]json.RawMessage{}
+	out := map[string]VulnDetail{}
 	for rows.Next() {
 		var id string
 		var raw []byte
-		if err := rows.Scan(&id, &raw); err != nil {
+		var at time.Time
+		if err := rows.Scan(&id, &raw, &at); err != nil {
 			return nil, err
 		}
-		out[id] = raw
+		out[id] = VulnDetail{Data: raw, At: at}
 	}
 	return out, rows.Err()
 }
@@ -180,6 +186,40 @@ func (s *Store) ReplaceDeviceVulns(ctx context.Context, deviceID int64, list []D
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// SevereVulns returns the findings of all devices with one of the severities;
+// fixable leaves out those without a fix. A computer with an old system can
+// have more than ten thousand findings, so what looks at all devices asks
+// only for what it needs.
+func (s *Store) SevereVulns(ctx context.Context, severities []string, fixable bool) ([]DeviceVuln, error) {
+	rows, err := s.db.Query(ctx, `SELECT `+deviceVulnCols+`
+		FROM device_vulns v JOIN devices d ON d.id=v.device_id JOIN sites x ON x.id=d.site_id
+		WHERE v.severity = ANY($1) AND (NOT $2 OR v.fix <> 'none') ORDER BY v.score DESC, v.vuln_id DESC`, severities, fixable)
+	if err != nil {
+		return nil, err
+	}
+	return scanDeviceVulns(rows)
+}
+
+// FixableVulnCounts counts the findings of each device that have one of the
+// severities and are not without a fix.
+func (s *Store) FixableVulnCounts(ctx context.Context, severities []string) (map[int64]int, error) {
+	rows, err := s.db.Query(ctx, `SELECT device_id, count(*) FROM device_vulns WHERE severity = ANY($1) AND fix <> 'none' GROUP BY device_id`, severities)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]int{}
+	for rows.Next() {
+		var id int64
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }
 
 const deviceVulnCols = `v.device_id, COALESCE(NULLIF(d.name, ''), d.hostname), x.customer_id, v.vuln_id, v.product, v.version, v.severity, v.score, v.summary, v.source, v.fix,
