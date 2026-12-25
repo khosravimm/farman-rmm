@@ -96,6 +96,28 @@ func TestFetchAndDownload(t *testing.T) {
 	}
 }
 
+// Branded builds trust two keys: the unchanged upstream key and the Farman
+// key. TestFarmanKeyIsTrusted guards the Farman public key against accidental
+// removal or mutation (which would silently break panel native updates).
+func TestFarmanKeyIsTrusted(t *testing.T) {
+	if len(TrustedKeys) != 2 {
+		t.Fatalf("TrustedKeys = %d keys, want 2 (upstream + Farman)", len(TrustedKeys))
+	}
+	pub, err := base64.StdEncoding.DecodeString("3TuqC/fmJYOGDk9KSyPv3yJxF7RR4dkXPFgMU080wCs=")
+	if err != nil || len(pub) != ed25519.PublicKeySize {
+		t.Fatal("Farman key in TrustedKeys is malformed")
+	}
+	found := false
+	for _, k := range TrustedKeys {
+		if k == "3TuqC/fmJYOGDk9KSyPv3yJxF7RR4dkXPFgMU080wCs=" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("Farman public key missing from TrustedKeys")
+	}
+}
+
 func TestNewer(t *testing.T) {
 	for _, c := range []struct {
 		a, b string

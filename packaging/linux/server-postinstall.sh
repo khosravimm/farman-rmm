@@ -59,6 +59,32 @@ if [ -d /usr/share/rmmzit/downloads ]; then
 fi
 chown root:rmmzit /etc/rmmzit/server.env
 chmod 640 /etc/rmmzit/server.env
+# Farman branded update source (rebranding hook). Point the built-in panel
+# updater (console CheckUpdate + root helper) at the Farman rolling release
+# instead of upstream Max-Zit releases, so the panel's Install button can
+# never overwrite this branded binary with an unbranded upstream package.
+# - Runs on every package install/upgrade, so branding survives upgrades.
+# - An administrator-set non-empty RMMZIT_UPDATE_SOURCE (e.g. an internal
+#   mirror https://updates.example.com/farman or file:///srv/rmmzit-releases)
+#   is respected and never overwritten.
+# - FARMAN_UPDATE_SOURCE env may override the default at package time.
+# - FARMAN_SKIP_UPDATE_SOURCE_HOOK=1 disables this hook entirely.
+# The rolling release (tag 'farman-latest') must hold the signed manifest
+# and packages side by side; see tools/release/publish-latest.sh.
+if [ "${FARMAN_SKIP_UPDATE_SOURCE_HOOK:-0}" != "1" ] && [ -f /etc/rmmzit/server.env ]; then
+    FARMAN_UPDATE_SOURCE_DEFAULT="https://github.com/khosravimm/farman-rmm/releases/download/farman-latest"
+    FARMAN_UPDATE_SOURCE_VALUE="${FARMAN_UPDATE_SOURCE:-$FARMAN_UPDATE_SOURCE_DEFAULT}"
+    if grep -q '^RMMZIT_UPDATE_SOURCE=.' /etc/rmmzit/server.env; then
+        : # administrator value present; keep it
+    elif grep -q '^RMMZIT_UPDATE_SOURCE=' /etc/rmmzit/server.env; then
+        sed -i "s|^RMMZIT_UPDATE_SOURCE=.*|RMMZIT_UPDATE_SOURCE=${FARMAN_UPDATE_SOURCE_VALUE}|" /etc/rmmzit/server.env || true
+    elif grep -q '^#RMMZIT_UPDATE_SOURCE=' /etc/rmmzit/server.env; then
+        sed -i "s|^#RMMZIT_UPDATE_SOURCE=.*|RMMZIT_UPDATE_SOURCE=${FARMAN_UPDATE_SOURCE_VALUE}|" /etc/rmmzit/server.env || true
+    else
+        printf 'RMMZIT_UPDATE_SOURCE=%s\n' "$FARMAN_UPDATE_SOURCE_VALUE" >> /etc/rmmzit/server.env || true
+    fi
+    unset FARMAN_UPDATE_SOURCE_DEFAULT FARMAN_UPDATE_SOURCE_VALUE
+fi
 if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload || true
     systemctl enable rmmzit-server.service >/dev/null 2>&1 || true

@@ -152,3 +152,22 @@ curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packagin
 7. اجرای آزمون‌های T14-01 تا T14-24 و ثبت خروجی/شناسه Runها (انجام‌شده؛ شواهد در `docs/handover-pipeline/FARMAN-ACCEPTANCE-MATRIX.md`).
 8. در صورت بروز خطا: اجرای Rollback مطابق بخش ۶.
 9. ثبت شواهد نهایی T15 در `FARMAN.md`، بخش ۲۱ سند جامع و ماتریس پذیرش (انجام‌شده برای Release `c556a02`).
+
+## ۵. مقصد آپدیت داخلی پنل (Panel Native Update Source) — ۲۰۲۶-۱۲-۲۵
+
+دکمه Install نسخه جدید در پنل، مقصدش از `RMMZIT_UPDATE_SOURCE` در `/etc/rmmzit/server.env` خوانده می‌شود (پنل: `internal/web/system.go:updateSource`، نصب‌کننده روت: `internal/helper/update.go`).
+
+**رفتار در بیلدهای برنددار Farman:**
+- `packaging/linux/server-postinstall.sh` هنگام نصب/ارتقای DEB/RPM این خط را پایدار می‌کند:
+  `RMMZIT_UPDATE_SOURCE=https://github.com/khosravimm/farman-rmm/releases/download/farman-latest`
+- مقدار خالی‌نباشد تنظیم‌شده توسط مدیر (Mirror داخلی یا file://) دست نمی‌خورد.
+- لغو هوک: `FARMAN_SKIP_UPDATE_SOURCE_HOOK=1`؛ تغییر پیش‌فرض: `FARMAN_UPDATE_SOURCE=...`
+
+**امضا الزامی است:** پنل و Helper فقط مانیفست امضاشده با `internal/update.TrustedKeys` را می‌پذیرند. کلید Upstream دست‌نخورده و کلید دوم Farman اضافه شد (عمومی در update.go و install.sh). کلید خصوصی هرگز در ریپو نیست؛ فقط Secret به نام `FARMAN_RELEASE_KEY` در GitHub Actions یا آفلاین نزد مالک.
+
+**چیدمان Flat مقصد:** manifest.json ، manifest.json.sig ، فایل‌های deb/rpm کنار هم. انتشار:
+`bash tools/release/publish-latest.sh <version> dist` (بدون امضای معتبر خطا می‌دهد)
+
+**Mirror داخلی:** پوشه روی سرور داخلی با همان فایل‌های امضاشده و `RMMZIT_UPDATE_SOURCE=https://updates.example.com/farman` یا `file:///srv/farman-releases`.
+
+**وضعیت:** کد آماده و تست‌شده است اما روی سرور عملیاتی فعال نشده. فعال‌سازی نیازمند ثبت Secret، انتشار اولین Release رولینگ امضاشده روی farman-latest، و نصب بیلد برنددار جدید است. تا آن زمان مسیر عملیاتی install.sh با بکاپ است و server_updates.auto=false می‌ماند.

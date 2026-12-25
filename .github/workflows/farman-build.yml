@@ -65,7 +65,7 @@ jobs:
           set -euo pipefail
           python3 -m pip install --quiet -r farman-mcp/requirements.txt
           python3 -m py_compile farman-mcp/*.py farman-mcp/tests/*.py providers/ghost/*.py providers/ghost/lifecycle/*.py providers/ghost/runtime/*.py providers/ghost/tests/*.py
-          bash -n packaging/install.sh packaging/linux/server-postinstall.sh farman-mcp/install-mcp.sh farman-mcp/build-component.sh providers/ghost/post-install.sh providers/ghost/install-component.sh providers/ghost/build-component.sh providers/ghost/lifecycle/ensure-linux.sh
+          bash -n packaging/install.sh packaging/linux/server-postinstall.sh tools/release/publish-latest.sh farman-mcp/install-mcp.sh farman-mcp/build-component.sh providers/ghost/post-install.sh providers/ghost/install-component.sh providers/ghost/build-component.sh providers/ghost/lifecycle/ensure-linux.sh
           python3 -m unittest discover -s farman-mcp/tests -v
           python3 -m unittest discover -s providers/ghost/tests -v
           python3 -m unittest discover -s docs/handover-pipeline -p 'test_*.py' -v

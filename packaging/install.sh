@@ -59,7 +59,7 @@ FARMAN_ROOT="${FARMAN_ROOT:-/opt/farman-mcp}"
 UPSTREAM_KEYS="PN4k0FwwUIjaVht58ouaDRmO6TzJPZiISY1TB47KmzI="
 # Optional Farman Ed25519 public signing keys (space-separated base64).
 # Empty until the project owner generates and registers an offline Farman signing key.
-FARMAN_KEYS="${FARMAN_TRUSTED_KEYS:-}"
+FARMAN_KEYS="${FARMAN_TRUSTED_KEYS:-3TuqC/fmJYOGDk9KSyPv3yJxF7RR4dkXPFgMU080wCs=}"
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[33mwarning:\033[0m %s\n' "$*" >&2; }

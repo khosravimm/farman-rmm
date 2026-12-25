@@ -26,7 +26,10 @@ import (
 
 // TrustedKeys are the public release keys (base64 Ed25519). A new key is
 // added here one release before it signs.
-var TrustedKeys = []string{"PN4k0FwwUIjaVht58ouaDRmO6TzJPZiISY1TB47KmzI="}
+var TrustedKeys = []string{
+	"PN4k0FwwUIjaVht58ouaDRmO6TzJPZiISY1TB47KmzI=", // upstream release key (unchanged)
+	"3TuqC/fmJYOGDk9KSyPv3yJxF7RR4dkXPFgMU080wCs=", // Farman release key (branded builds only)
+}
 
 // ManifestProduct is the product name in release manifests. It stays the
 // name from before RMMZit, so consoles of that time accept the releases.
