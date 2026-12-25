@@ -27,7 +27,7 @@ from farman_recovery_migration import migrate
 from farman_token_verifier import FarmanTokenVerifier, auth_settings
 from rmmzit_adapter import RMMZit
 
-CONTROLLER_VERSION = "0.3.0"
+CONTROLLER_VERSION = "0.3.1"
 FARMAN_ROOT = Path(os.getenv("FARMAN_ROOT", "/opt/farman-mcp"))
 DB = os.getenv("FARMAN_DB", "/var/lib/farman-mcp/state.db")
 HOST = os.getenv("FARMAN_HOST", "127.0.0.1")
