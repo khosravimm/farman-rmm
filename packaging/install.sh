@@ -65,6 +65,18 @@ say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[33mwarning:\033[0m %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
+# Run apt-get unattended and without reading stdin. The installer is often piped
+# (curl ... | sh -s --): if dpkg prompts for a conffile it would consume the rest
+# of the script from stdin and overwrite admin-edited config such as
+# /etc/rmmzit/server.env (losing RMMZIT_DB). Keep modified conffiles, take the
+# packaged version when the admin did not touch them.
+apt_get() {
+    DEBIAN_FRONTEND=noninteractive apt-get -y -q \
+        -o Dpkg::Options::=--force-confdef \
+        -o Dpkg::Options::=--force-confold \
+        "$@" </dev/null
+}
+
 while [ $# -gt 0 ]; do
     case "$1" in
         --farman-release) FARMAN_RELEASE=${2:?}; shift 2 ;;
@@ -103,18 +115,18 @@ esac
 say "Installing required system packages"
 if [ "$PM" = apt ]; then
     export DEBIAN_FRONTEND=noninteractive
-    apt-get update -q
+    apt-get update -q </dev/null
     PKGS="curl openssl ca-certificates postgresql-client tar gzip python3 util-linux"
     [ -z "$DB_URL" ] && PKGS="$PKGS postgresql"
     [ "$AUTO_UPDATES" = 1 ] && PKGS="$PKGS unattended-upgrades"
     # shellcheck disable=SC2086
-    apt-get install -y -q $PKGS || apt-get install -y -q curl openssl ca-certificates postgresql-client tar gzip python3 util-linux $([ -z "$DB_URL" ] && echo postgresql) $([ "$AUTO_UPDATES" = 1 ] && echo unattended-upgrades)
+    apt_get install $PKGS || apt_get install curl openssl ca-certificates postgresql-client tar gzip python3 util-linux $([ -z "$DB_URL" ] && echo postgresql) $([ "$AUTO_UPDATES" = 1 ] && echo unattended-upgrades)
 else
     PKGS="curl openssl ca-certificates postgresql tar gzip python3 util-linux"
     [ -z "$DB_URL" ] && PKGS="$PKGS postgresql-server"
     [ "$AUTO_UPDATES" = 1 ] && PKGS="$PKGS dnf-automatic"
     # shellcheck disable=SC2086
-    dnf install -y -q $PKGS
+    dnf install -y -q $PKGS </dev/null
 fi
 openssl version | grep -q '^OpenSSL [3-9]' || die "OpenSSL 3 or newer is needed to verify release signatures"
 
@@ -330,26 +342,49 @@ echo "$PKG_SHA  $WORK/$PKG" | sha256sum -c - >/dev/null || die "the checksum of 
 # package itself, so both upgrades and same-version --repair install cleanly.
 say "Installing $MODE package $PKG ($REL_VERSION)"
 chmod 644 "$WORK/$PKG"
+# Keep the administrator's config aside: if a conffile prompt ever replaces
+# /etc/rmmzit/server.env, restore the database URL below.
+ENV_SAVE=""
+if [ -f /etc/rmmzit/server.env ] && grep -q '^RMMZIT_DB=postgres://' /etc/rmmzit/server.env && ! grep -q '^RMMZIT_DB=.*CHANGE_ME' /etc/rmmzit/server.env; then
+    ENV_SAVE="$WORK/server.env.before"
+    cp -p /etc/rmmzit/server.env "$ENV_SAVE"
+fi
 export FARMAN_SKIP_GHOST_POSTINSTALL=1
 export FARMAN_SKIP_MCP_POSTINSTALL=1
 if [ "$PM" = apt ]; then
     if [ "$REPAIR" = 1 ]; then
-        apt-get install -y -q --allow-downgrades --reinstall "$WORK/$PKG" || die "package repair failed"
+        apt_get install --allow-downgrades --reinstall "$WORK/$PKG" || die "package repair failed"
     else
-        apt-get install -y -q --reinstall "$WORK/$PKG" || die "package installation failed"
+        apt_get install --reinstall "$WORK/$PKG" || die "package installation failed"
     fi
 else
     if [ "$REPAIR" = 1 ]; then
-        dnf reinstall -y -q "$WORK/$PKG" || dnf install -y -q "$WORK/$PKG" || die "package repair failed"
+        dnf reinstall -y -q "$WORK/$PKG" </dev/null || dnf install -y -q "$WORK/$PKG" </dev/null || die "package repair failed"
     else
-        dnf install -y -q "$WORK/$PKG" || die "package installation failed"
+        dnf install -y -q "$WORK/$PKG" </dev/null || die "package installation failed"
         INSTALLED_NOW=$(/usr/bin/rmmzit-server -version 2>/dev/null | awk '{print $NF}' || true)
         if [ "$INSTALLED_NOW" != "$REL_VERSION" ]; then
-            dnf reinstall -y -q "$WORK/$PKG" || die "package reinstall failed"
+            dnf reinstall -y -q "$WORK/$PKG" </dev/null || die "package reinstall failed"
         fi
     fi
 fi
 unset FARMAN_SKIP_GHOST_POSTINSTALL FARMAN_SKIP_MCP_POSTINSTALL
+
+# Guard against a conffile prompt overwriting the admin's server.env during a
+# piped install: if the database URL got replaced by the template placeholder,
+# put the previous RMMZIT_DB line back.
+if [ -n "$ENV_SAVE" ] && grep -q '^RMMZIT_DB=.*CHANGE_ME' /etc/rmmzit/server.env 2>/dev/null; then
+    _old_db=$(grep -m1 '^RMMZIT_DB=' "$ENV_SAVE")
+    if [ -n "$_old_db" ]; then
+        _tmp=$(mktemp)
+        grep -v '^RMMZIT_DB=' /etc/rmmzit/server.env > "$_tmp" || true
+        if [ -s "$_tmp" ] && [ -n "$(tail -c 1 "$_tmp")" ]; then printf '\n' >> "$_tmp"; fi
+        printf '%s\n' "$_old_db" >> "$_tmp"
+        install -m 0640 -o root -g rmmzit "$_tmp" /etc/rmmzit/server.env
+        rm -f "$_tmp"
+        warn "Restored RMMZIT_DB in /etc/rmmzit/server.env after package install"
+    fi
+fi
 
 # Verify installed binary version matches requested release.
 INSTALLED_VER=$(/usr/bin/rmmzit-server -version 2>/dev/null | awk '{print $NF}' || true)
