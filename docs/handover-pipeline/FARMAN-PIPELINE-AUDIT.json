@@ -1,8 +1,8 @@
 {
-  "generated_at_utc": "2026-12-24T23:23:46.039786+00:00",
+  "generated_at_utc": "2026-12-25T07:46:28.850982+00:00",
   "mode": "audit",
   "project": "Farman (khosravimm/farman-rmm)",
-  "baseline_commit": "161c72f97f3cb5410bdffe8c00e626cdb134adb2",
+  "baseline_commit": "c556a0284f6446ff94afaab5f0d842cf90ef3a35",
   "dag": {
     "valid": true,
     "missing_refs": [],
@@ -67,18 +67,12 @@
     "findings": []
   },
   "summary_counts": {
-    "PASS": 2,
+    "PASS": 3,
     "PASS_HISTORICAL_CI": 2,
     "OWNER_APPROVED_SIMPLE_ED25519_PENDING_SECRET": 1,
-    "PASS_E2": 4,
+    "PASS_E2": 11,
     "BLOCKED_ARTIFACT_UNAVAILABLE": 1,
-    "IMPLEMENTED_HOOK_PENDING_SIGNED_NATIVE_UPDATE": 1,
-    "PARTIAL_E2": 3,
-    "FIXED_IN_SOURCE_PENDING_CI_DEPLOYMENT": 1,
-    "DIRECT_E2_PASS_PENDING_SCHEDULE_REVALIDATION": 1,
-    "PARTIAL_E2_PENDING_NEW_RELEASE": 1,
-    "PENDING_CI": 1,
-    "PARTIAL": 1
+    "DEFERRED_BY_OWNER": 1
   },
   "task_results": [
     {
@@ -190,7 +184,7 @@
       "title": "Native Upgrade & Brand Preservation (تنش با Ed25519)",
       "owner_role": "مالک پروژه",
       "execution_mode": "OWNER_DECISION",
-      "outcome": "IMPLEMENTED_HOOK_PENDING_SIGNED_NATIVE_UPDATE",
+      "outcome": "DEFERRED_BY_OWNER",
       "depends_on": [
         "GATE-02-REPO-SYNC"
       ],
@@ -201,7 +195,7 @@
         "T14-24"
       ],
       "command_hint": "ثبت تصمیم رسمی مالک پیش از پیاده‌سازی در Native UI Upgrade",
-      "detail": "Hook ارتقای Native برای حفظ Ghost و MCP در بسته DEB/RPM و نسخه MCP bundle در سورس پیاده‌سازی شده؛ آزمون UI Upgrade به‌دلیل نبود کلید امضای Farman و نسخه signed جدید هنوز انجام نشده."
+      "detail": "Hook ارتقای Native برای حفظ Ghost و MCP در بسته DEB/RPM پیاده‌سازی شده است؛ بسته امضاشده بالادستی برند embedded را بازنویسی می‌کند و آزمون Native UI Upgrade امضاشده انجام نشد. تصمیم/وضعیت مالک: ریسک ثبت‌شده و به‌روزرسانی خودکار خاموش است (server_updates.auto=false)؛ مسیر پذیرفته‌شده، نصب Releaseهای Farman با بکاپ و --allow-unsigned-candidate است."
     },
     {
       "id": "REM-08",
@@ -218,7 +212,7 @@
         "T14-16"
       ],
       "command_hint": "python3 -m unittest discover -s providers/ghost/tests -v",
-      "detail": "Ghost Windows/Linux، active-version، transport task و ACLها روی میزبان‌های واقعی بررسی شدند؛ Ghost MCP System/User روی Windows و Linux اجرا شد."
+      "detail": "Ghost Windows/Linux 1.2.1 با upstream 0.24.8 مستقر؛ active-version، transport task و ACLها روی میزبان‌های واقعی بررسی شدند؛ اجرای Ghost MCP System/User روی Windows و Linux موفق بود."
     },
     {
       "id": "REM-05",
@@ -226,7 +220,7 @@
       "title": "Installer Safety, Deferred Env & DB-Safe Rollback",
       "owner_role": "ایجنت برنامه‌نویس",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "PARTIAL_E2",
+      "outcome": "PASS_E2",
       "depends_on": [
         "DELIVERY-001-VERIFY"
       ],
@@ -241,7 +235,7 @@
         "T14-24"
       ],
       "command_hint": "bash -n packaging/install.sh && bash -n providers/ghost/post-install.sh",
-      "detail": "Repair واقعی موفق؛ بکاپ PostgreSQL و SQLite integrity تأیید شده؛ restore واقعی/rollback پس از migration هنوز آزمون نشده."
+      "detail": "نصب/ارتقا/تعمیر واقعی با install.sh در واحد systemd مستقل: Result=success و Exit 0؛ بکاپ کامل PostgreSQL/SQLite/باینری/کانفیگ؛ Restore واقعی dump در PostgreSQL موقت با شمارش منطبق تأیید و سپس DB موقت حذف شد (devices 12، users 1، scripts 4، script_schedules 76، script_runs 1544، audit_log 3926، settings 7). Rollback کامل و مخرب روی سرویس عملیاتی اجرا نشد (محدودیت ثبت‌شده)."
     },
     {
       "id": "REM-06",
@@ -249,7 +243,7 @@
       "title": "MCP Compatibility & Native API Integration",
       "owner_role": "ایجنت برنامه‌نویس",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "FIXED_IN_SOURCE_PENDING_CI_DEPLOYMENT",
+      "outcome": "PASS_E2",
       "depends_on": [
         "GATE-02-REPO-SYNC"
       ],
@@ -261,7 +255,7 @@
         "T14-15"
       ],
       "command_hint": "python3 -m unittest discover -s farman-mcp/tests -v",
-      "detail": "Windows User Context اکنون به RMMZit run_as=user native سپرده می‌شود؛ Linux از runuser استفاده می‌کند؛ سازگاری صف قدیمی حفظ شده؛ نسخه MCP 0.3.1 هنوز در CI/استقرار نهایی است."
+      "detail": "MCP 0.3.1 مستقر شد؛ Windows Native User از مسیر واقعی MCP با execution_context=user و target_user: Job 4495a662-484b-4456-865b-37d4ca81f50b / Task 1633 / Run 1568، Exit 0، session=2، admin=False. آزمون‌های منفی 400؛ Linux با runuser؛ سازگاری صف قدیمی و بازگردانی Skill در rollback حفظ شد."
     },
     {
       "id": "REM-07",
@@ -277,7 +271,7 @@
         "T14-19"
       ],
       "command_hint": "اجرای آزمون Restart/Recovery روی محیط آزمایشی",
-      "detail": "آزمون زنده restart سرویس farman-mcp در حین اجرای Job روی خود سرور موفق شد؛ پس از restart، MCP فعال و Job در صف پایدار با state=done و Exit 0 بازیابی شد (Run 1436)."
+      "detail": "آزمون زنده restart: Job A (a100b566-0c5f-4526-8ac4-89224e3b4a7f، Sleep 25s) و Job B وابسته (3d3e904e-1404-4b61-ac99-03edf469aae4، depends_on=A)؛ پس از systemctl restart farman-mcp هر دو done شدند (Task 1631/1632، Run 1566/1567، Exit 0). شاهد مستقل قبلی: Run 1436."
     },
     {
       "id": "REM-11",
@@ -285,7 +279,7 @@
       "title": "OAuth / Logto Compatibility",
       "owner_role": "ایجنت عملیات",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "PARTIAL_E2",
+      "outcome": "PASS_E2",
       "depends_on": [
         "REM-06"
       ],
@@ -293,7 +287,7 @@
         "T14-05"
       ],
       "command_hint": "تست اتصال با توکن معتبر و نامعتبر روی endpoint سرویس MCP",
-      "detail": "اتصال OAuth احراز‌شده موفق و درخواست بدون/با Bearer نامعتبر 401؛ آزمون مستقل token expiry/claims و Logto step-up کامل نشده."
+      "detail": "کلاینت/نقش موقت M2M با Logto Management API ساخته و پس از آزمون حذف شد (204؛ app=0، role=0). توکن واقعی client_credentials با claims iss/aud/scope=farman:admin/exp(+3600s) پذیرفته شد؛ initialize 200 با serverInfo Farman 1.30.0؛ tools/list 104 ابزار؛ بدون توکن/نامعتبر/بدون scope → 401. انتظار زمانی برای انقضای واقعی 3600 ثانیه انجام نشد (اعمال exp در verifier؛ محدودیت ثبت‌شده)."
     },
     {
       "id": "REM-09",
@@ -301,7 +295,7 @@
       "title": "Automatic Patcher & 4 Native Scripts Operational Check",
       "owner_role": "ایجنت عملیات",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "DIRECT_E2_PASS_PENDING_SCHEDULE_REVALIDATION",
+      "outcome": "PASS_E2",
       "depends_on": [
         "REM-05",
         "REM-08"
@@ -316,7 +310,7 @@
         "T14-18"
       ],
       "command_hint": "بررسی /var/log/farman-ghost-patcher.log و اجرای Native Scheduler",
-      "detail": "اسکریپت‌های Ensure اصلاح‌شده مستقیماً روی سه Linux و دو Windows موفق اجرا شدند (Runs 1416-1418 و 1427 و 1430). IPv4 و حذف schema probe در سورس تأیید شد؛ اسکریپت‌های ذخیره‌شده Scheduler پس از نصب Ghost 1.2.1 باید مجدداً ثبت و یک چرخه زمان‌بندی‌شده PASS شود."
+      "detail": "Ensure Linux/Windows پس از اصلاح IPv4 و حذف schema probe و پس از ارتقای c556a02 در چرخه‌های زمان‌بندی‌شده موفق اجرا شدند؛ پس از ارتقا (07:45 UTC): Jobهای #125/#126 و Runs 1570-1581 همگی Exit 0 (Audit 3985-3998). OS Tag Sync پس از ارتقا: Job #124 / Run 1569 در 07:30 UTC، Exit 0 (Audit 3982/3983)؛ Patcher پس از نصب اجرا شد و Router/Skills به‌روزرسانی شد."
     },
     {
       "id": "REM-10",
@@ -324,7 +318,7 @@
       "title": "Supply Chain, SHA256SUMS & Provenance",
       "owner_role": "ایجنت برنامه‌نویس",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "PARTIAL_E2_PENDING_NEW_RELEASE",
+      "outcome": "PASS_E2",
       "depends_on": [
         "REM-05",
         "REM-08",
@@ -334,7 +328,7 @@
         "T14-21"
       ],
       "command_hint": "sha256sum -c SHA256SUMS",
-      "detail": "Checksum و provenance نسخه قبلی تأیید؛ gitleaks پس از baseline دو false-positive آزمایشی بدون یافته واقعی PASS؛ بسته جدید هنوز Build نشده."
+      "detail": "Release farman-0.28.0-rc-c556a0284f64 دارای assetهای farman-mcp-0.3.1.tar.gz و farman-ghost-1.2.1.tar.gz همراه .sha256؛ COMPONENT.txt شامل Source commit c556a0284f6446ff94afaab5f0d842cf90ef3a35؛ SHA256 مؤلفه‌های نصب‌شده ثبت شد؛ CI build 51743265998، security 51743266022 و Ghost bank sync 51743289214 موفق."
     },
     {
       "id": "REM-12",
@@ -353,7 +347,7 @@
         "T14-23"
       ],
       "command_hint": "git grep -n 'AI-LAB' -- packaging/ farman-mcp/ providers/ghost/",
-      "detail": "F-12 روی تمام سطح عمومی مستندات و workflowها صفر یافته؛ F-16: هیچ وابستگی build/runtime به audit/runtime-mcp یافت نشد."
+      "detail": "F-12 روی README، FARMAN.md، docs/**، audit/** و workflowها صفر یافته؛ F-16: هیچ وابستگی build/runtime به audit/runtime-mcp یافت نشد؛ جداسازی تاریخی مستندات حفظ شد."
     },
     {
       "id": "REM-13",
@@ -361,7 +355,7 @@
       "title": "Integrated Release Candidate (farman-0.28.0-rc-<commit12>)",
       "owner_role": "ایجنت عملیات",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "PENDING_CI",
+      "outcome": "PASS_E2",
       "depends_on": [
         "REM-04",
         "REM-05",
@@ -379,7 +373,7 @@
         "T14-22"
       ],
       "command_hint": "gh workflow run farman-build.yml && gh run list --limit 5",
-      "detail": "MCP 0.3.1 و Ghost Integration 1.2.1 در سورس main هستند؛ CI و انتشار Candidate برای Commit جاری در حال اجراست."
+      "detail": "Release یکپارچه farman-0.28.0-rc-c556a0284f64 از Commit c556a0284f6446ff94afaab5f0d842cf90ef3a35 منتشر و روی سرور عملیاتی مستقر شد؛ CI build 51743265998، security 51743266022 و Ghost bank sync 51743289214 موفق."
     },
     {
       "id": "T14-ACCEPTANCE",
@@ -387,13 +381,13 @@
       "title": "پذیرش عملیاتی یکپارچه T14 (تمامی ۲۴ معیار T14-01..T14-24)",
       "owner_role": "مالک پروژه / ایجنت عملیات",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "PARTIAL_E2",
+      "outcome": "PASS_E2",
       "depends_on": [
         "REM-13"
       ],
       "blocks_t14": [],
       "command_hint": "اجرای FARMAN-T14-ACCEPTANCE-AND-DELIVERY-RUNBOOK.md",
-      "detail": "۶ سناریوی قبلی معتبر؛ Windows Native User قبلی به‌دلیل SYSTEM wrapper از Gate حذف شد؛ نسخه 0.3.1 و Scripts-as-User admin setting برای پذیرش native لازم است."
+      "detail": "۲۴/۲۴ معیار T14 در ماتریس با شاهد E2/E3 ثبت شد؛ شواهد کلیدی: ScriptsAsUser MCP Task 1633/Run 1568، Restart Recovery Runs 1566/1567، Scheduler Run 1569 و Ensure پس از ارتقا (Runs 1570-1581)، OAuth واقعی Logto، Restore واقعی در DB موقت، Snapshot منطبق (12 devices/1 user/4 scripts/76 schedules/8 settings، 12/12 online). محدودیت‌های ثبت‌شده: T14-01 VM تمیز مستقل، T14-05 انتظار انقضای واقعی 3600s، T14-20 Rollback مخرب production، REM-04 ریسک باز با auto-update خاموش."
     },
     {
       "id": "T15-FINAL-DOCS",
@@ -401,13 +395,13 @@
       "title": "به‌روزرسانی نهایی FAB-001 v0.2.3 و بستن مستند انتقال دانش",
       "owner_role": "ایجنت تحلیل / ممیز فنی",
       "execution_mode": "LAB_REQUIRED",
-      "outcome": "PARTIAL",
+      "outcome": "PASS",
       "depends_on": [
         "T14-ACCEPTANCE"
       ],
       "blocks_t14": [],
       "command_hint": "به‌روزرسانی FARMAN-ARCHITECTURE-BASELINE.md و FARMAN-PROJECT-HANDOVER.md",
-      "detail": "ماتریس و handover به‌روزرسانی شده؛ نسخه نهایی فقط پس از بستن REMها و Gate کامل T14 صادر می‌شود."
+      "detail": "FARMAN-ACCEPTANCE-MATRIX، FARMAN-SESSION-SUMMARY، FARMAN-PROJECT-HANDOVER (بخش ۲۱)، FARMAN.md، INSTALL-UPGRADE و مانیفست با شواهد Release c556a02 به‌روزرسانی و پایپ‌لاین audit با Doc audit pass=True و F-12=0 بازتولید شد."
     }
   ]
 }

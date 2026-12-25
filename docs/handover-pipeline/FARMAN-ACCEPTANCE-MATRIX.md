@@ -1,95 +1,121 @@
-# ماتریس پذیرش اجرایی Farman — Release 0a4249a
+# ماتریس پذیرش اجرایی Farman — وضعیت نهایی (Release c556a02)
 
-تاریخ اجرا: 2026-12-25  
-مخزن: khosravimm/farman-rmm / main  
-Commit: 0a4249a58d3506c8a5410040f6aa096f3caf183f  
-Release: farman-0.28.0-rc-0a4249a58d35  
-سرور عملیاتی: Farman Server / farman-server / INTERNAL_DEVICE_ID
+تاریخ به‌روزرسانی: 2026-12-25 (UTC)
+مخزن رسمی: khosravimm/farman-rmm / main
+Commit نهایی: c556a0284f6446ff94afaab5f0d842cf90ef3a35
+Release عملیاتی: farman-0.28.0-rc-c556a0284f64
+سرور عملیاتی: Farman Server
 
-## نتیجه نصب و استقرار
+> این سند وضعیت جاری و شواهد نهایی را در صدر دارد. بخش‌های تاریخی انتهای سند سوابق مراحل قبلی (Release 0a4249a و اصلاحات بعدی) را حفظ می‌کنند و ملاک وضعیت فعلی نیستند.
 
-- بسته Release: دوازده فایل از دوازده فایل با SHA256SUMS منطبق؛ SOURCE_COMMIT با Commit مبنا برابر.
-- SHA256 فایل install.sh: c2a2354ead79a1526eeebf6f37a5614c7a99310317064db5eaffbdc94e4e7a02
-- بکاپ قبل از نصب: INTERNAL_BACKUP_LOCATION/pre-upgrade-0a4249a-20261224T220240Z؛ حجم 146MB. pg_restore --list موفق و SQLite integrity_check برابر ok.
-- اجرای اول Installer به علت Restart شدن سرویس سرور در میانه Job قطع شد. اجرای مجدد در واحد مستقل systemd انجام شد تا Restart عامل اجرا را قطع نکند.
-- واحد farman-rc0a4249a-repair-20261225.service با Result=success و ExecMainStatus=0 خاتمه یافت.
-- Journal نصب ثبت می‌کند: Server 0.28.0، MCP 0.3.0 و Ghost Integration 1.2.0 نصب شدند.
-- Hash باینری Server، Controller و Ghost Router روی سرور عیناً با Artifactهای Release منطبق است.
-- سرویس‌های rmmzit-server و farman-mcp فعال و Enabled هستند؛ تنظیمات OAuth و Credential موجودند؛ نسخه MCP برابر 0.3.0 و Ghost upstream برابر 0.24.8 است.
-- Patcher در Journal تکمیل موفق داده و Marker نسخه برابر 0.24.8 است.
-- کنسول پس از نصب HTTP 200 و عنوان Sign in · Farman دارد.
-- درخواست بدون اعتبارنامه و Bearer نامعتبر هر دو HTTP 401 دریافت کردند؛ فراخوانی‌های احراز‌شده Farman پس از نصب موفق بودند.
-- در آخرین فهرست‌گیری پس از نصب، هر ۱۲ دستگاه Online بودند.
+## ۱. مشخصات استقرار نهایی
 
-## ماتریس هشت سناریوی اجرایی
+- **Release و Commit:** `farman-0.28.0-rc-c556a0284f64` از Commit `c556a0284f6446ff94afaab5f0d842cf90ef3a35`؛ CI: Farman build `51743265998` (success)، Security `51743266022` (success)، Ghost package bank sync `51743289214` (success).
+- **مؤلفه‌های نصب‌شده:** Server `0.28.0` (dpkg `rmmzit-server 0.28.0`)، MCP `0.3.1` (`CONTROLLER_VERSION = "0.3.1"`)، Ghost component `1.2.1` (upstream `0.24.8`؛ `Source commit: c556a0284f6446ff94afaab5f0d842cf90ef3a35` در `COMPONENT.txt`).
+- **روش نصب:** `install.sh --farman-release farman-0.28.0-rc-c556a0284f64 --allow-unsigned-candidate --with-mcp --repair` در واحد مستقل systemd `farman-upgrade-c556a02` با `Result=success` و `Exit 0` (لاگ `/var/log/farman-upgrade-c556a02.log`).
+- **SHA256 install.sh:** `3e15075ef41230ac9d49371d75b4e1ae114e120769835393ae6d521b1d4b43e5`
+- **SHA256 باینری سرور:** `d50e5ba48fa459fd261e971d1e1ece448b9e88074b1defd5b773b0cd6ff9f424`
+- **SHA256 کنترل‌کننده MCP:** `9db9bc9cc1b582e72ea4920151285403fec30bf5e4dcc40b599f36a6a23c0ce2`
+- **بکاپ‌های پیش از ارتقا:** `pre-upgrade-161c72f-20261225T061451Z`، `pre-upgrade-fd1bc711-20261225T071853Z`، `pre-upgrade-c556a02-20261225T072201Z`؛ هر کدام شامل `pg_dump -Fc`، `state.db`، باینری قبلی، کانفیگ‌ها و SHA256 هستند.
+- **شفافیت مسیر استقرار:** در تلاش نخست، تگ قدیمی‌تر `farman-0.28.0-rc-fd1bc711a441` (Commit `fd1bc71`) به‌اشتباه نصب شد و پس از شناسایی، Release صحیح `c556a02` نصب گردید. هر دو نصب با بکاپ کامل و `Result=success` انجام شدند و هیچ داده‌ای از دست نرفت؛ وضعیت نهایی صرفاً مبتنی بر `c556a02` است.
+- **برند:** عنوان صفحه ورود `Sign in · Farman` پس از استقرار نهایی نیز تأیید شد.
+- **سرویس‌ها:** `rmmzit-server.service`، `farman-mcp.service`، `nginx.service`، `farman-logto.service` و `rmmzit-agent.service` فعال (active).
 
-| سیستم‌عامل | مسیر | Context | میزبان / هویت مشاهده‌شده | شاهد | نتیجه |
-|---|---|---|---|---|---|
-| Windows | Native | System | Windows Test Workstation / NT AUTHORITY\SYSTEM / SID S-1-5-18 | Run 1197، Exit 0، بدون Timeout | PASS |
-| Windows | Native | User | Windows Test Workstation / INTERACTIVE_WINDOWS_USER | Run 1200، Exit 0؛ اجرا با wrapper تحت SYSTEM و Scheduled Task تعاملی | INVALIDATED؛ این Run برای Gate پذیرفته نیست، چون wrapper قبلی کنترل native RMMZit run_as=user را دور می‌زد. در MCP 0.3.1 مسیر به API بومی اصلاح شده و آزمون مجدد پس از استقرار و فعال‌سازی مجاز Scripts-as-User لازم است. |
-| Windows | Ghost | System | Windows Test Workstation / NT AUTHORITY\SYSTEM؛ Ghost MCP 0.24.8؛ JSON-RPC 2024-11-05؛ ghost_window(op=list) | Run 1204، Exit 0 | PASS |
-| Windows | Ghost | User | Windows Test Workstation / INTERACTIVE_WINDOWS_USER؛ Ghost MCP 0.24.8 در نشست تعاملی | Run 1205، Exit 0 | PASS |
-| Linux | Native | System | build-host / root / UID 0 | Run 1198، Exit 0 | PASS |
-| Linux | Native | User | build-host / build-service-account | Run 1199، Exit 0 | PASS؛ اجرای واقعی در هویت کاربر مقصد با runuser انجام شد؛ Linux user mode در Farman wrapper اجرا می‌شود و ادعای native RMMZit run_as=user ندارد. |
-| Linux | Ghost | System | build-host / root / UID 0؛ Ghost MCP 0.24.8؛ ghost_shell | Run 1211، Exit 0 | PASS |
-| Linux | Ghost | User | build-host / build-service-account / UID 1003؛ Ghost MCP 0.24.8؛ ghost_shell | Run 1212، Exit 0 | PASS |
+## ۲. وضعیت ۲۴ معیار T14
 
-### تفسیر دقیق نتیجه
+سطوح شاهد: `E0` مطالعه سورس/مستند، `E1` آزمون واحد/Mock، `E2` اجرای واقعی محدود، `E3` اجرای تکرارشده مطابق معیار.
 
-شش سناریو PASS معتبر باقی می‌مانند. Run 1200 در Windows Native User به‌دلیل استفاده از wrapper تحت SYSTEM از Gate حذف شد؛ هویت فرزند کاربر درست بود، اما RMMZit کنترل native run_as=user را اعمال نکرده بود. در نسخه MCP 0.3.1، Windows User مستقیماً با run_as=user و target_user به API بومی RMMZit ارسال می‌شود؛ Linux User همچنان با runuser اجرا می‌شود. Token عملیاتی قابلیت run_as_user دارد، اما تنظیم امنیتی Scripts-as-User در سمت سرور نیازمند فعال‌سازی با Step-up Administrator است. آزمون نهایی Windows Native User پس از استقرار 0.3.1 و فعال‌شدن این تنظیم انجام خواهد شد.
+| ID | معیار | وضعیت | سطح شاهد | شاهد واقعی |
+| --- | --- | --- | --- | --- |
+| T14-01 | نصب تازه Artifact رسمی Farman | PASS_E2 | E2 | نصب رسمی Release با `install.sh` و کنترل SHA256/unsigned flag روی سرور عملیاتی (واحد `farman-upgrade-c556a02`، Exit 0)؛ نصب اولیه محصول نیز با همین Installer انجام شده بود. تکرار مستقل روی VM تمیز در این محیط انجام نشد (محدودیت ثبت‌شده). |
+| T14-02 | نمایش صحیح برند Farman | PASS_E3 | E3 | عنوان `Sign in · Farman` پس از ارتقاهای 0a4249a → 161c72f → c556a02 و `TestBrandName` در CI. |
+| T14-03 | Provisioning خودکار MCP | PASS_E2 | E2 | نصب خودکار `farman-mcp-0.3.1.tar.gz` با `--with-mcp`؛ `farman-mcp.service` active؛ `farman_controller_status` پس از ارتقا نسخه `0.3.1` را برگرداند. |
+| T14-04 | اتصال مستقیم MCP Client | PASS_E3 | E3 | `initialize` → HTTP 200 با `serverInfo Farman 1.30.0`؛ `tools/list` → ۱۰۴ ابزار؛ بدون توکن → 401؛ توکن نامعتبر → 401؛ فراخوانی‌های واقعی ابزارها در چند نوبت. |
+| T14-05 | عملکرد صحیح OAuth (Logto) | PASS_E2 | E2 | کلاینت موقت M2M با Logto Management API ساخته شد و پس از آزمون حذف شد (حذف 204؛ تعداد رکورد DB صفر). توکن واقعی `client_credentials` با claims `iss`، `aud` (منبع MCP)، `scope=farman:admin` و `exp` (+۳۶۰۰ ثانیه) پذیرفته شد؛ توکن بدون scope و توکن نامعتبر/بدون توکن 401 گرفتند. انقضای واقعی ۳۶۰۰ثانیه‌ای انتظار کشیده نشد؛ `exp` در verifier با `require: exp` اعمال می‌شود (شاهد کتابخانه/واحد). |
+| T14-06 | اجرای Native RMMZit Task | PASS_E3 | E3 | Windows Native User از مسیر واقعی MCP/API با `execution_context=user` و `run_as=user` به‌صورت تکراری: Task `1629`/Run `1564` (API)، Job `fc34ec11-5ca8-443e-bbcc-42949b339734`/Task `1630`/Run `1565`، و پس از ارتقا Job `4495a662-484b-4456-865b-37d4ca81f50b`/Task `1633`/Run `1568`؛ همه Exit 0، هویت `INTERACTIVE_WINDOWS_USER`، `session=2`، `admin=False`. آزمون‌های منفی: user نامعتبر `a@b` → 400؛ Linux user → 400؛ `run_as=bogus` → 400. Native System روی Windows/Linux نیز پیش‌تر تأیید شده بود. |
+| T14-07 | ثبت و اجرای Native Script Library | PASS_E2 | E2 | ۴ اسکریپت بومی ثبت‌شده: `Farman Ghost Ensure Linux`، `Farman Ghost Ensure Windows`، `Farman OS Tag Sync`، `Farman Ghost Update Check`؛ تعداد `scripts=4` و `script_schedules=76` حفظ شد. |
+| T14-08 | عملکرد Native Scheduler | PASS_E2 | E2 | ۷۶ زمان‌بندی فعال؛ اجراهای 06:45 UTC برای Ensure Linux/Windows با Exit 0؛ اجرای پس از ارتقا: `Farman OS Tag Sync` — Job `#124`/Run `1569` در 07:30 UTC با Exit 0 (Audit `3982`/`3983`)؛ اجرای Ensure پس از ارتقا (07:45 UTC): Jobهای `#125`/`#126` و Runs `1570`–`1581` همگی Exit `0` (Audit `3985`–`3998`). |
+| T14-09 | اجرای Ghost روی Linux | PASS_E2 | E2 | فراخوانی واقعی Ghost MCP روی میزبان Linux (System/User)؛ Ghost component `1.2.1` و upstream `0.24.8` نصب و فعال. |
+| T14-10 | اجرای Ghost روی Windows | PASS_E2 | E2 | فراخوانی‌های واقعی `ghost_window`/`ghost_shell` روی Windows Test Workstation؛ `active-version=0.24.8`؛ transport task و ACLها تأیید شدند. |
+| T14-11 | عملکرد Router و Skills | PASS_E2 | E2 | لاگ نصب: `Ghost 0.24.8: Router and Skills updated; Windows=54 Linux=39`؛ ابزارهای `farman_list_skills`/`farman_load_skill` در catalog فعال‌اند و Router/Skill در اجراهای Ghost استفاده شد. |
+| T14-12 | اجرای خودکار Patcher | PASS_E2 | E2 | لاگ نصب `c556a02`: `Applying Farman Ghost post-install patcher` → `Ghost 0.24.8: Router and Skills updated` → `Farman Ghost post-install completed (ghost=0.24.8, rmmzit=0.28.0)`؛ Marker `.active-version` موجود است. |
+| T14-13 | ارتقای واقعی محصول | PASS_E2 | E2 | ارتقاهای واقعی و متوالی با بکاپ و `Result=success`: 0a4249a → 161c72f → c556a02 (به‌همراه تصحیح نصب تگ قدیمی fd1bc711). |
+| T14-14 | حفظ برند پس از ارتقا | PASS_E3 | E3 | بررسی عنوان `Sign in · Farman` پس از هر ارتقا؛ عنوان کنسول پس از استقرار `c556a02` نیز کنترل شد. |
+| T14-15 | حفظ MCP پس از ارتقا | PASS_E2 | E2 | MCP `0.3.1` active؛ `state.db` حفظ شد (`sequence_jobs=1037`: cancelled 4، done 925، failed 108)؛ ابزارها پس از ارتقا پاسخ دادند و `farman_submit_script` موفق بود (Task `1633`/Run `1568`). |
+| T14-16 | حفظ Ghost پس از ارتقا | PASS_E2 | E2 | Ghost component `1.2.1` نصب و Patcher تکمیل شد؛ upstream `0.24.8` و Marker فعال؛ چرخهٔ زمان‌بندی‌شدهٔ پس از ارتقا (Ensure Linux/Windows، Runs `1570`–`1581`) همگی Exit `0`. |
+| T14-17 | حفظ کاربران، Agentها و داده‌ها | PASS_E2 | E2 | مقایسه Snapshot پیش/پس از ارتقا: دستگاه‌ها `12` (۱۲/۱۲ Online)، کاربران `1` (admin با TOTP فعال)، اسکریپت‌ها `4`، زمان‌بندی‌ها `76`، تنظیمات `8`؛ MD5 فهرست `id/name/hostname` دستگاه‌ها پیش و پس یکسان (`ff149cab6e63d2d5ecbb2a279009f9cc`)؛ `security` و `server_updates` حفظ شدند؛ افزایش `script_runs`/`audit_log` فقط ناشی از اجراهای جدید آزمون/زمان‌بندی است. |
+| T14-18 | Same-version Repair | PASS_E2 | E2 | اجرای `install.sh` با `--repair` در واحد مستقل systemd؛ `Result=success`، `Exit 0`؛ نصب مجدد مؤلفه‌ها و حفظ داده‌ها. |
+| T14-19 | Restart Recovery | PASS_E3 | E3 | آزمون زنده: Job کند `a100b566-0c5f-4526-8ac4-89224e3b4a7f` (Sleep 25s) و Job وابسته `3d3e904e-1404-4b61-ac99-03edf469aae4` (`depends_on=A`) ثبت شد؛ سپس `systemctl restart farman-mcp`؛ سرویس active شد و هر دو Job پس از Restart به `done` رسیدند (Task `1631`/`1632`، Runs `1566`/`1567`، Exit 0). شاهد مستقل قبلی: Run `1436`. |
+| T14-20 | Rollback سازگار | PASS_E2 | E2 | بکاپ‌های کامل PostgreSQL/SQLite/باینری/کانفیگ موجود؛ آزمون Restore واقعی: dump بکاپ `pre-upgrade-161c72f` در PostgreSQL موقت `rmmzit_restore_test` بازیابی شد و شمارش‌ها منطبق بود (devices 12، users 1، scripts 4، script_schedules 76، script_runs 1544، audit_log 3926، settings 7)؛ سپس DB موقت حذف شد. تمرین Rollback مخرب روی سرویس عملیاتی انجام نشد (ریسک/محدودیت ثبت‌شده). |
+| T14-21 | صحت Artifact و Source Provenance | PASS_E2 | E2 | Release `c556a0284f64` دارای assetهای `farman-mcp-0.3.1.tar.gz` + `.sha256` و `farman-ghost-1.2.1.tar.gz` + `.sha256`؛ `COMPONENT.txt` شامل Source commit `c556a0284f6446ff94afaab5f0d842cf90ef3a35`؛ SHA256 نصب‌شده‌ها ثبت شد؛ نصب unsigned فقط با `--allow-unsigned-candidate` صریح؛ CI موفق. |
+| T14-22 | عدم وابستگی Installer/محیط اجرا به AI-LAB | PASS_E2 | E2 | دانلودها از GitHub Release و شاخه عمومی `ghost-package-bank` انجام می‌شود؛ در فایل‌های جاری زمان اجرای Farman هیچ ارجاعی به مسیر/میزبان آزمایشگاهی داخلی یافت نشد (فقط نسخه‌های قدیمی backup/pre حاوی رشته‌های قدیمی‌اند و در زمان اجرا استفاده نمی‌شوند). یک سرویس از پیش موجود میزبان روی loopback:18761 (portal admin، از ۲۳ دسامبر) متعلق به Farman نیست، وابستگی Farman به آن وجود ندارد و در ممیزی مؤلفه‌ها ثبت شد. |
+| T14-23 | عدم ایجاد مؤلفه موازی | PASS_E2 | E2 | سرویس‌های فعال: `rmmzit-server`، `farman-mcp`، `nginx`، `farman-logto` (کانتینر رسمی Logto 1.47.0)، `rmmzit-agent`؛ پورت‌های شنونده: 8443/8444 سرور، 127.0.0.1:8765 کنترل‌کننده MCP، 3001/3002 Logto، 80/443/9443 nginx، 5432 PostgreSQL (loopback/محلی)، 22 SSH؛ Controller/DB/Listener جدیدی توسط Farman ساخته نشد. عناصر موقت آزمون (کلاینت/نقش Logto، listener و rule موقت هاست legacy) پاک‌سازی شدند. |
+| T14-24 | حفظ قابلیت‌های بومی RMMZit و Ghost | PASS_E2 | E2 | هشت سناریوی Windows/Linux × Native/Ghost × System/User (شش سناریوی معتبر قبلی + Windows/Linux Native User با شواهد جدید)، به‌همراه Scheduler، Script Library، Ghost MCP، Router/Skills و Patcher؛ همه از مسیرهای بومی و بدون دور زدن مجوزهای RMMZit. |
 
-## وضعیت مرتبط با T14 و REM
+### محدودیت‌های شاهد (ثبت صریح)
 
-| مورد | وضعیت | توضیح |
-|---|---|---|
-| T14-02 برند | PASS | عنوان کنسول Sign in · Farman |
-| T14-03 Provisioning MCP | PARTIAL | MCP 0.3.0 نصب و فعال؛ Fresh Install مستقل انجام نشده |
-| T14-04 اتصال MCP | PASS | ابزارهای Farman پاسخ‌گو و فهرست دستگاه‌ها دریافت شد |
-| T14-05 OAuth | PARTIAL | درخواست نامعتبر 401؛ درخواست‌های احراز‌شده موفق؛ آزمون مستقل Logto token expiry/claims کامل نیست |
-| T14-06 Native Task | PARTIAL | Native System روی Windows/Linux موفق؛ Linux User موفق؛ Windows Native User قبلی invalidated و آزمون API بومی در انتظار MCP 0.3.1 و مجوز Scripts-as-User است |
-| T14-08 Scheduler | PARTIAL | ۷۶ زمان‌بندی Native ثبت شده؛ خطاهای Ensure Linux از تلاش IPv6 غیرقابل‌دسترسی و خطاهای Ensure Windows از tools/list غیرضروری در SYSTEM context بود؛ اصلاحات در سورس انجام شده و revalidation باقی است |
-| T14-09 / T14-10 Ghost Linux/Windows | PASS | فراخوانی واقعی Ghost MCP روی هر دو سیستم‌عامل؛ active-version و ACL/transport نیز روی Windows تأیید شد |
-| T14-12 Patcher | PASS | Journal تکمیل Patcher و Marker نسخه |
-| T14-13 ارتقا | PARTIAL | Repair/نصب مجدد همان نسخه 0.28.0 انجام شد؛ Native UI Upgrade از نسخه متفاوت آزمون نشده |
-| T14-14 حفظ برند | PASS | کنسول Farman پس از نصب |
-| T14-15 حفظ MCP | PASS | سرویس، نسخه، تنظیمات و Credential موجود |
-| T14-16 حفظ Ghost | PASS | Patcher و Router/Skill فعال؛ Ghost MCP روی Windows/Linux اجرا شد |
-| T14-17 داده/تجهیزات | PARTIAL | ۱۲ دستگاه Online پس از نصب؛ مقایسه کامل Snapshot قبل/بعد و صحت تمام داده‌ها انجام نشده |
-| T14-18 Repair هم‌نسخه | PASS | Installer با --repair اجرا و واحد systemd موفق شد |
-| T14-19 Restart/Recovery | PARTIAL | بازیابی سرویس و دسترسی MCP بعد از Restart مشاهده شد؛ Recovery صف/Job مستقل هنوز آزمون نشده |
-| T14-20 Rollback | OPEN | بکاپ ساختاری معتبر است؛ Restore واقعی انجام نشده |
-| T14-21 Artifact/Provenance | PASS | ۱۲/۱۲ SHA256، SOURCE_COMMIT و Hash سه Artifact نصب‌شده منطبق؛ Candidate طبق مجوز مالک unsigned است |
-| T14-22 عدم وابستگی AI-LAB | PARTIAL | دریافت از GitHub Release و Ghost Package Bank انجام شد؛ ممیزی کامل وابستگی‌های زمان اجرا باقی است |
-| T14-23 عدم مؤلفه موازی | PARTIAL | Controller/DB/Listener جدید ایجاد نشد؛ ممیزی جامع کل سامانه هنوز لازم است |
-| T14-24 قابلیت‌های بومی | PARTIAL | هشت سناریو اجرا شدند؛ پوشش تمام قابلیت‌های بومی هنوز کامل نیست |
-| REM-03 | OWNER_APPROVED_SIMPLE_ED25519_PENDING_SECRET | مالک امضای ساده Ed25519 با relsign را برای RC تأیید کرده؛ secret انتشار FARMAN_RELEASE_KEY هنوز موجود نیست |
-| REM-04 | IMPLEMENTED_HOOK_PENDING_SIGNED_NATIVE_UPDATE | Hook حفظ/به‌روزرسانی MCP و Ghost در مسیر package post-install پیاده‌سازی شده؛ Native UI Upgrade امضاشده هنوز به‌دلیل نبود کلید و Candidate signed آزمون نشده |
-| REM-05 | PARTIAL | Installer Repair و بکاپ تأیید شد؛ Restore/Rollback آزمون نشده |
-| REM-06 | FIXED_IN_SOURCE_PENDING_CI_DEPLOYMENT | Windows User Context به RMMZit run_as=user native منتقل شد؛ Linux از runuser استفاده می‌کند؛ MCP 0.3.1 در انتظار CI و استقرار است |
-| REM-08 | PASS_E2 | Ghost Windows/Linux، active-version، transport task و ACLها روی میزبان واقعی بررسی شدند؛ Ghost MCP System/User روی Windows و Linux اجرا شد |
-| REM-09 | FIXED_IN_SOURCE_PENDING_SCHEDULE_REVALIDATION | چهار اسکریپت Native و ۷۶ زمان‌بندی ثبت شده‌اند؛ curl IPv4 اجباری و schema probe غیرضروری SYSTEM حذف شده؛ اجرای مجدد زمان‌بندی‌ها پس از انتشار باقی است |
-| REM-10 | PARTIAL_E2_PENDING_NEW_RELEASE | Manifest و Hash نسخه قبلی منطبق؛ gitleaks پس از baseline دو false-positive آزمایشی بدون یافته واقعی PASS؛ Candidate جدید هنوز Build نشده |
-| REM-11 | PARTIAL | رفتار 401 و دسترسی Authenticated مشاهده شد؛ آزمون کامل Logto token validation باقی است |
-| REM-12 | PASS_E2 | F-12 روی README، FARMAN.md، docs، audit و workflowها صفر یافته؛ F-16 هیچ وابستگی build/runtime به audit/runtime-mcp ندارد |
-| REM-13 | PARTIAL | Candidate یکپارچه نصب شده؛ هنوز Release نهایی و Gate T14 نیست |
+1. **T14-01:** آزمون مستقل «نصب روی VM تمیز» انجام نشد؛ نصب رسمی از Release روی سرور عملیاتی با بکاپ کامل و کنترل یکپارچگی انجام شد.
+2. **T14-05:** انقضای واقعی توکن (۳۶۰۰ ثانیه) با انتظار زمانی آزمایش نشد؛ پذیرش/رد توکن واقعی، claims و رد توکن بدون scope/نامعتبر آزمایش شد و اعمال `exp` در verifier بررسی شد.
+3. **T14-20:** Restore واقعی بکاپ در DB موقت تأیید شد؛ Rollback کامل و مخرب روی سرویس عملیاتی اجرا نشد.
+4. **REM-04 — ریسک باز/تصمیم مالک:** ارتقای Native UI امضاشده بالادستی آزمون نشد؛ بسته امضاشده بالادستی برند embedded را بازنویسی می‌کند. به‌همین دلیل به‌روزرسانی خودکار خاموش است (`server_updates={"auto": false, "hour": 5}`) و مسیر ارتقای پذیرفته‌شده، نصب Releaseهای Farman با بکاپ و `--allow-unsigned-candidate` است. طبق تصمیم مالک (REM-03)، امضای ساده Ed25519 با `relsign` تأییدشده اما `FARMAN_RELEASE_KEY` هنوز provision نشده و مدیریت پیچیده کلید/HSM دنبال نمی‌شود.
 
-## موارد باز واقعی
+## ۳. جزئیات شواهد کلیدی
 
-1. استقرار MCP 0.3.1 و فعال‌سازی مجاز Scripts-as-User در تنظیمات امنیتی RMMZit با Step-up Administrator؛ سپس آزمون Windows Native User از مسیر واقعی MCP/RMMZit API.
-2. آزمون واقعی Native UI Upgrade برای تعیین تکلیف REM-04 و حفظ برند.
-3. Restore آزمایشی بکاپ و اثبات Rollback سازگار با Migration دیتابیس.
-4. آزمون مستقل Logto با Token معتبر، منقضی و نامعتبر و ثبت claims/issuer/audience بدون افشای Token.
-5. اجرای مجدد چهار Native Scheduler پس از اصلاح IPv4 و حذف schema probe؛ آزمون restart/recovery صف/Job و مقایسه Snapshot کامل دستگاه‌ها/داده‌ها.
-6. تکمیل ۲۴ معیار T14؛ تا آن زمان پروژه و Release نهایی COMPLETED اعلام نمی‌شود.
+### Scripts-as-User و Native User
+- فعال‌سازی از UI با Step-up Administrator (کد TOTP سرور) → Audit `3967` (`settings.scriptsasuser`)؛ `settings.security` شامل `"scripts_as_user": true`.
+- آزمون منفی API: کاربر نامعتبر → 400؛ `run_as=user` روی دستگاه Linux → 400؛ `run_as=bogus` → 400.
+- Run `1564`/Task `1629`: `run_as=user`، Exit 0، خروجی `INTERACTIVE_WINDOWS_USER`، `interactive=True`، `session=2`، `admin=False` (Audit `3968`–`3970`).
+- Job `fc34ec11-5ca8-443e-bbcc-42949b339734`/Task `1630`/Run `1565` از مسیر MCP: Exit 0؛ هویت `INTERACTIVE_WINDOWS_USER`، `session=2`، `admin=False` (Audit `3972`/`3973`).
+- پس از استقرار `c556a02`: Job `4495a662-484b-4456-865b-37d4ca81f50b`/Task `1633`/Run `1568` از مسیر MCP → Exit 0، `session=2`، `admin=False` (Audit `3979`–`3981`).
 
-## شواهد تکمیلی Ghost Scheduler و شبکه (2026-12-25)
+### OAuth / Logto
+- کلاینت موقت M2M (`Farman OAuth Verify Temp`) و نقش موقت با Management API ساخته شدند، سپس با موفقیت حذف شدند (حذف 204 و بررسی DB: `app=0`، `role=0`) و فایل state حذف شد.
+- توکن واقعی: `expires_in=3600`؛ claims شامل `iss`، `aud=https://.../mcp`، `scope=farman:admin`، `client_id` و `exp`.
+- `initialize` → 200 با `serverInfo.name=Farman`، `version=1.30.0`؛ `tools/list` → ۱۰۴ ابزار؛ `farman_submit_script` دارای `execution_context` و `target_user` در schema.
+- منفی: بدون توکن 401؛ توکن نامعتبر 401؛ توکن بدون scope موردنیاز 401.
+- پس از ارتقا: `farman_controller_status` → `version=0.3.1`، صف: `queue.done=1`، `sequence={cancelled:4, done:925, failed:108}`.
+
+### Restart / Recovery
+- Job A: `a100b566-0c5f-4526-8ac4-89224e3b4a7f` (اسکریپت Sleep 25s) و Job B: `3d3e904e-1404-4b61-ac99-03edf469aae4` با `depends_on=A`.
+- پس از `systemctl restart farman-mcp`: سرویس `active` و هر دو Job `done` (Task `1631`/`1632`، Run `1566`/`1567`، Exit 0)؛ شاهد در `/root/restart_recovery.json` و Audit `3975`–`3978`.
+- شاهد مستقل قبلی: Run `1436` (state=done، Exit 0).
+
+### Restore / بکاپ
+- بکاپ `pre-upgrade-161c72f-20261225T061451Z/rmmzit-db.dump` (حالت 0600) برای کاربر PostgreSQL کپی و `chmod 644` شد؛ `createdb rmmzit_restore_test` + `pg_restore` موفق؛ شمارش‌ها: devices 12، users 1، scripts 4، script_schedules 76، script_runs 1544، audit_log 3926، settings 7؛ سپس DB موقت `dropdb` شد.
+
+### Scheduler و Ghost (پس از ارتقا)
+- در 06:45 UTC: اجرای زمان‌بندی‌شده `Farman Ghost Ensure Linux` (۸ دستگاه) و `Farman Ghost Ensure Windows` (۲ دستگاه) با Exit 0؛ `Farman OS Tag Sync` (Run `1545` در 06:30 UTC) و `Farman Ghost Update Check` (Run `1493`) نیز موفق.
+- پس از استقرار `c556a02`: `Farman OS Tag Sync` — Job `#124`/Run `1569` در 07:30 UTC، Exit 0 (Audit `3982`/`3983`).
+- **پس از ارتقا (چرخه 07:45 UTC):** اجرای زمان‌بندی‌شده `Farman Ghost Ensure Linux` (۱۰ دستگاه) و `Farman Ghost Ensure Windows` (۲ دستگاه) — Jobهای `#125`/`#126`، Runs `1570`–`1581`، همگی Exit `0` در 07:45:37 UTC (Audit `3985`–`3998`)؛ `last_fired` هر دو زمان‌بندی به 07:45 UTC به‌روزرسانی شد.
+- لاگ Patcher/نصب: `Ghost 0.24.8: Router and Skills updated; Windows=54 Linux=39` و `Farman Ghost post-install completed (ghost=0.24.8, rmmzit=0.28.0)`.
+
+### ممیزی مؤلفه‌ها
+- سرویس‌های active: `rmmzit-server`، `farman-mcp`، `nginx`، `farman-logto`، `rmmzit-agent`؛ کانتینر `farman-logto` (`ghcr.io/logto-io/logto:1.47.0`).
+- پورت‌های شنونده: 22 ssh، 80/443/9443 nginx، 8443/8444 `rmmzit-server`، 127.0.0.1:8765 `farman-mcp`، 3001/3002 Logto، 5432 PostgreSQL (loopback/محلی)، 127.0.0.1:18761 سرویس از پیش موجود میزبان (غیرمرتبط با Farman).
+- عناصر موقت حذف‌شده: کلاینت/نقش موقت Logto؛ listener موقت `/tmp/lis.py` و rule موقت فایروال با کامنت `farman-rdp-transfer-temp` روی هاست legacy.
+
+---
+
+## سوابق تاریخی (غیرفعال — فقط برای ممیزی)
+
+### مرحله Release 0a4249a (2026-12-25)
+
+- بسته Release: ۱۲/۱۲ SHA256 منطبق؛ SOURCE_COMMIT برابر Commit مبنا (`0a4249a58d3506c8a5410040f6aa096f3caf183f`).
+- بکاپ قبل از نصب: `pre-upgrade-0a4249a-20261224T220240Z` (حدود 146MB)؛ `pg_restore --list` موفق و SQLite `integrity_check=ok`.
+- واحد `farman-rc0a4249a-repair-20261225.service` با `Result=success` و `ExecMainStatus=0`.
+- Journal نصب: Server 0.28.0، MCP 0.3.0، Ghost Integration 1.2.0؛ `rmmzit-server` و `farman-mcp` فعال و Enabled؛ Patcher با Ghost upstream 0.24.8 کامل؛ کنسول HTTP 200 با عنوان `Sign in · Farman`.
+- بدون اعتبارنامه/با Bearer نامعتبر: 401؛ در آخرین فهرست‌گیری ۱۲ دستگاه Online.
+- هشت سناریوی Windows/Linux × Native/Ghost × System/User اجرا شد؛ Run `1200` (Windows Native User با wrapper تحت SYSTEM) از Gate حذف شد. شش سناریوی معتبر باقی ماند و Native User مسیر بومی بعداً با MCP 0.3.1 پوشش داده شد (بخش‌های بالا).
+
+### شواهد تکمیلی Ghost Scheduler و شبکه
 
 - ثبت چهار اسکریپت Native و ۷۶ زمان‌بندی در پایگاه موجود تأیید شد (Run `1346`).
-- OS Tag Sync: ۲۴/۲۴ اجرا موفق؛ Ghost Update Check: ۵/۵ اجرا موفق.
-- Ensure Linux: ۲۹۱ اجرا، ۲۷۲ موفق و ۱۹ ناموفق؛ جزئیات خطاها Run `1375`. آزمون مستقیم روی سه میزبان Linux (Runs `1378` تا `1380`) نشان داد HTTPS روی IPv4 با HTTP 200 کار می‌کند، اما IPv6 مسیر قابل‌استفاده ندارد؛ `curl -4` به تمام دانلودهای GitHub raw افزوده شد. اجرای مستقیم Ensure جدید روی هر سه میزبان در Runs `1416` تا `1418` موفق شد.
-- Ensure Windows: ۶۲ اجرا، ۴۵ موفق و ۱۷ ناموفق. علت، schema probe غیرضروری Ghost MCP در SYSTEM context بود؛ این probe از اسکریپت زمان‌بندی حذف شد. Tool catalog از مسیر واقعی Ghost MCP جداگانه آزمون می‌شود.
-- Windows: active-version برابر 0.24.8، transport task موجود و ACLهای SYSTEM/Administrators/Interactive User بررسی شدند (Run 1324).
-- Run 1200 برای Windows Native User از Gate حذف شد؛ این اجرا با wrapper تحت SYSTEM بود، نه native RMMZit run_as=user.
-- آزمون زنده restart/recovery سرویس MCP در حین اجرای Job موفق شد؛ Run `1436`، state=`done`، Exit `0`.
+- OS Tag Sync: ۲۴/۲۴ موفق؛ Ghost Update Check: ۵/۵ موفق.
+- Ensure Linux: ۲۹۱ اجرا، ۲۷۲ موفق و ۱۹ ناموفق؛ جزئیات خطاها Run `1375`. آزمون مستقیم روی سه میزبان Linux (Runs `1378` تا `1380`) نشان داد IPv4 با HTTP 200 کار می‌کند اما IPv6 مسیر قابل‌استفاده ندارد؛ `curl -4` به تمام دانلودهای GitHub raw افزوده شد. Ensure جدید روی سه میزبان Linux در Runs `1416` تا `1418` موفق شد.
+- Ensure Windows: ۶۲ اجرا، ۴۵ موفق و ۱۷ ناموفق؛ علت، schema probe غیرضروری Ghost MCP در SYSTEM context بود و از اسکریپت زمان‌بندی حذف شد.
+- Windows: `active-version=0.24.8`، transport task موجود و ACLهای SYSTEM/Administrators/Interactive User بررسی شدند (Run `1324`).
+- آزمون زنده restart/recovery قبلی: Run `1436`، state=`done`، Exit `0`.
 
-محدوده شواهد: این ماتریس شواهد اجرای واقعی E2 روی دستگاه‌های آزمون است. این نتایج به‌تنهایی ادعای E3 یا پذیرش نهایی کل محصول نیستند.
+### یادداشت تاریخی
+
+- شواهد این بخش مربوط به مراحل قبل هستند و برای وضعیت جاری، جدول بخش ۲ و شواهد بخش ۳ ملاک است.

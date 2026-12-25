@@ -73,3 +73,37 @@ Release: farman-0.28.0-rc-0a4249a58d35
 - Restore واقعی بکاپ و تکمیل ۲۴ معیار T14.
 
 این وضعیت هنوز به معنی اتمام پروژه نیست.
+
+---
+
+## وضعیت نهایی Release c556a02 و خاتمه پروژه — 2026-12-25
+
+- **Release عملیاتی نهایی:** `farman-0.28.0-rc-c556a0284f64` از Commit `c556a0284f6446ff94afaab5f0d842cf90ef3a35` (شاخه `main` مخزن `khosravimm/farman-rmm`).
+- **CI احرازشده:** Farman build `51743265998`، Security `51743266022`، Ghost package bank sync `51743289214` — همگی موفق.
+- **استقرار عملیاتی:** اجرای `install.sh --farman-release farman-0.28.0-rc-c556a0284f64 --allow-unsigned-candidate --with-mcp --repair` در واحد مستقل systemd روی سرور عملیاتی (Farman Server) با `Result=success` و `Exit 0`. تلاش اول با تگ قدیمی‌تر به‌اشتباه انجام و سپس با Release صحیح جایگزین شد؛ هر دو با بکاپ کامل بودند و داده‌ای از دست نرفت (ثبت شفاف در ماتریس).
+- **نسخه‌های مستقر:** سرور `0.28.0`، MCP `0.3.1`، مؤلفه Ghost `1.2.1` (upstream `0.24.8`). `Source commit` در مشخصات مؤلفه برابر Commit نهایی است. SHA256 بسته نصب، باینری سرور و کنترل‌کننده MCP ثبت و در ماتریس پذیرش درج شد.
+- **بکاپ و بازیابی:** بکاپ‌های کامل PostgreSQL/SQLite/باینری/کانفیگ پیش از هر ارتقا موجودند. Restore واقعی از یک بکاپ در PostgreSQL موقت با شمارش منطبق تأیید و سپس حذف شد.
+- **داده‌ها پس از ارتقا:** ۱۲ دستگاه (۱۲/۱۲ Online)، ۱ کاربر با TOTP فعال، ۴ اسکریپت Native، ۷۶ زمان‌بندی، ۸ تنظیم؛ هش فهرست دستگاه‌ها پیش و پس از ارتقا یکسان؛ `security` و `server_updates` حفظ شدند.
+
+### شواهد کلیدی T14
+
+- **Scripts-as-User / Native User:** از مسیر واقعی MCP با `execution_context=user` و `target_user`: Job `4495a662-484b-4456-865b-37d4ca81f50b` / Task `1633` / Run `1568`، Exit 0، هویت `INTERACTIVE_WINDOWS_USER`، `session=2`، `admin=False`.
+- **Restart Recovery:** دو Job وابسته روی control plane؛ پس از `systemctl restart farman-mcp` هر دو `done` شدند (Task `1631`/`1632`، Run `1566`/`1567`، Exit 0).
+- **OAuth / Logto:** کلاینت/نقش موقت M2M ساخته و پس از آزمون حذف شد. توکن واقعی `client_credentials` با claims معتبر (iss/aud/scope/exp) پذیرفته شد؛ `initialize` 200 با `Farman 1.30.0` و `tools/list` با ۱۰۴ ابزار؛ بدون توکن/نامعتبر/بدون scope → 401.
+- **Scheduler و Ghost پس از ارتقا:** `Farman OS Tag Sync` — Job `#124` / Run `1569` در 07:30 UTC با Exit 0 (Audit `3982`/`3983`)؛ Patcher اجرا و Router/Skills به‌روزرسانی شد؛ Ensure Linux/Windows پس از ارتقا (07:45 UTC): Jobهای `#125`/`#126` و Runs `1570`–`1581` همگی Exit `0` (Audit `3985`–`3998`).
+- **پاک‌سازی:** کلاینت/نقش موقت Logto، فایل state آزمون، listener موقت و rule فایروال موقت روی هاست legacy حذف شدند.
+
+### محدودیت‌های ثبت‌شده (شفافیت شواهد)
+
+1. T14-01: نصب رسمی از Release روی سرور عملیاتی با بکاپ/کنترل یکپارچگی انجام شد؛ تکرار مستقل روی VM تمیز انجام نشد.
+2. T14-05: انقضای واقعی ۳۶۰۰ثانیه‌ای با انتظار زمانی آزمون نشد؛ اعمال `exp` در verifier بررسی شد.
+3. T14-20: Restore واقعی تأیید شد؛ Rollback کامل و مخرب روی سرویس عملیاتی اجرا نشد.
+4. REM-04: آزمون Native UI Upgrade امضاشده انجام نشد؛ بسته امضاشده بالادستی برند embedded را بازنویسی می‌کند. به‌روزرسانی خودکار خاموش است و مسیر پذیرفته‌شده نصب Releaseهای Farman با بکاپ است.
+5. REM-03: امضای ساده Ed25519 با `relsign` مورد تأیید مالک است، اما secret `FARMAN_RELEASE_KEY` هنوز provision نشده؛ نصب unsigned فقط با انتخاب صریح انجام شد. مدیریت پیچیده کلید/HSM دنبال نمی‌شود.
+
+### جمع‌بندی
+
+- **T14:** هر ۲۴ معیار در ماتریس پذیرش با شاهد E2/E3 ثبت شد (با محدودیت‌های بالا).
+- **T15:** مستندات نهایی (ماتریس، این خلاصه، سند جامع، `FARMAN.md`، راهنمای نصب و مانیفست) به‌روزرسانی و ممیزی ساختاری با `Doc audit pass=True` و `F-12=0` بازتولید شد.
+- **REM-04** به‌عنوان ریسک ثبت‌شده/تصمیم مالک با auto-update خاموش نگه داشته شد؛ **REM-03** در وضعیت `OWNER_APPROVED_SIMPLE_ED25519_PENDING_SECRET` باقی است.
+- معماری موازی، Controller/DB/Listener جدید یا قابلیت جدیدی اضافه نشد؛ قابلیت‌های پذیرفته‌شده RMMZit/Ghost/MCP/Logto حفظ شدند.

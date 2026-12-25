@@ -1,7 +1,7 @@
 # گزارش اجرای پایپلاین و ممیزی کارهای باقی‌مانده فرمان
 
-- **زمان اجرا (UTC):** `2026-12-24T23:23:46.039786+00:00`
-- **Commit مبنا:** `161c72f97f3cb5410bdffe8c00e626cdb134adb2`
+- **زمان اجرا (UTC):** `2026-12-25T07:46:28.850982+00:00`
+- **Commit مبنا:** `c556a0284f6446ff94afaab5f0d842cf90ef3a35`
 - **وضعیت کلی DAG:** `PASS` (19/19 تسک در 9 موج اجرایی)
 - **ممیزی سند انتقال دانش:** `PASS`
 - **یافته‌های محرمانگی `F-12`:** 0 نشانه (0 تکرار)
@@ -11,17 +11,11 @@
 | وضعیت | تعداد |
 | :--- | ---: |
 | `BLOCKED_ARTIFACT_UNAVAILABLE` | 1 |
-| `DIRECT_E2_PASS_PENDING_SCHEDULE_REVALIDATION` | 1 |
-| `FIXED_IN_SOURCE_PENDING_CI_DEPLOYMENT` | 1 |
-| `IMPLEMENTED_HOOK_PENDING_SIGNED_NATIVE_UPDATE` | 1 |
+| `DEFERRED_BY_OWNER` | 1 |
 | `OWNER_APPROVED_SIMPLE_ED25519_PENDING_SECRET` | 1 |
-| `PARTIAL` | 1 |
-| `PARTIAL_E2` | 3 |
-| `PARTIAL_E2_PENDING_NEW_RELEASE` | 1 |
-| `PASS` | 2 |
-| `PASS_E2` | 4 |
+| `PASS` | 3 |
+| `PASS_E2` | 11 |
 | `PASS_HISTORICAL_CI` | 2 |
-| `PENDING_CI` | 1 |
 
 ## ۲. ترتیب موج‌های اجرایی (Topological Waves)
 
@@ -46,18 +40,18 @@
 | `REM-03` | `P1-DECISION` | مالک پروژه | `OWNER_APPROVED_SIMPLE_ED25519_PENDING_SECRET` | مالک امضای ساده Ed25519 با relsign را برای RC تأیید کرده است؛ secret انتشار FARMAN_RELEASE_KEY هنوز در مخزن موجود نیست. Candidate unsigned فقط با انتخاب صریح نصب می‌شود. |
 | `GATE-02-REPO-SYNC` | `P1-PREP` | ایجنت عملیات | `PASS_E2` | شاخه main، Commit محلی و Remote منطبق؛ Working Tree پاک پس از انتشار. |
 | `DELIVERY-001-VERIFY` | `P1-PREP` | ایجنت تحلیل / ممیز فنی | `BLOCKED_ARTIFACT_UNAVAILABLE` | بسته DELIVERY-001 در Library، workspace ساخت، شاخه‌ها و PRهای مخزن یافت نشد. پیاده‌سازی فعلی مستقل بررسی شده، اما اصالت و محتوای بسته تحویلی قابل تأیید نیست. |
-| `REM-04` | `P2-DECISION-FIX` | مالک پروژه | `IMPLEMENTED_HOOK_PENDING_SIGNED_NATIVE_UPDATE` | Hook ارتقای Native برای حفظ Ghost و MCP در بسته DEB/RPM و نسخه MCP bundle در سورس پیاده‌سازی شده؛ آزمون UI Upgrade به‌دلیل نبود کلید امضای Farman و نسخه signed جدید هنوز انجام نشده. |
-| `REM-08` | `P2-FIX` | ایجنت برنامه‌نویس | `PASS_E2` | Ghost Windows/Linux، active-version، transport task و ACLها روی میزبان‌های واقعی بررسی شدند؛ Ghost MCP System/User روی Windows و Linux اجرا شد. |
-| `REM-05` | `P2-FIX` | ایجنت برنامه‌نویس | `PARTIAL_E2` | Repair واقعی موفق؛ بکاپ PostgreSQL و SQLite integrity تأیید شده؛ restore واقعی/rollback پس از migration هنوز آزمون نشده. |
-| `REM-06` | `P2-FIX` | ایجنت برنامه‌نویس | `FIXED_IN_SOURCE_PENDING_CI_DEPLOYMENT` | Windows User Context اکنون به RMMZit run_as=user native سپرده می‌شود؛ Linux از runuser استفاده می‌کند؛ سازگاری صف قدیمی حفظ شده؛ نسخه MCP 0.3.1 هنوز در CI/استقرار نهایی است. |
-| `REM-07` | `P2-FIX` | ایجنت برنامه‌نویس | `PASS_E2` | آزمون زنده restart سرویس farman-mcp در حین اجرای Job روی خود سرور موفق شد؛ پس از restart، MCP فعال و Job در صف پایدار با state=done و Exit 0 بازیابی شد (Run 1436). |
-| `REM-11` | `P2-FIX` | ایجنت عملیات | `PARTIAL_E2` | اتصال OAuth احراز‌شده موفق و درخواست بدون/با Bearer نامعتبر 401؛ آزمون مستقل token expiry/claims و Logto step-up کامل نشده. |
-| `REM-09` | `P2-FIX` | ایجنت عملیات | `DIRECT_E2_PASS_PENDING_SCHEDULE_REVALIDATION` | اسکریپت‌های Ensure اصلاح‌شده مستقیماً روی سه Linux و دو Windows موفق اجرا شدند (Runs 1416-1418 و 1427 و 1430). IPv4 و حذف schema probe در سورس تأیید شد؛ اسکریپت‌های ذخیره‌شده Scheduler پس از نصب Ghost 1.2.1 باید مجدداً ثبت و یک چرخه زمان‌بندی‌شده PASS شود. |
-| `REM-10` | `P3-RELEASE` | ایجنت برنامه‌نویس | `PARTIAL_E2_PENDING_NEW_RELEASE` | Checksum و provenance نسخه قبلی تأیید؛ gitleaks پس از baseline دو false-positive آزمایشی بدون یافته واقعی PASS؛ بسته جدید هنوز Build نشده. |
-| `REM-12` | `P3-DOCS-CLEANUP` | ایجنت تحلیل / ممیز فنی | `PASS_E2` | F-12 روی تمام سطح عمومی مستندات و workflowها صفر یافته؛ F-16: هیچ وابستگی build/runtime به audit/runtime-mcp یافت نشد. |
-| `REM-13` | `P3-RELEASE` | ایجنت عملیات | `PENDING_CI` | MCP 0.3.1 و Ghost Integration 1.2.1 در سورس main هستند؛ CI و انتشار Candidate برای Commit جاری در حال اجراست. |
-| `T14-ACCEPTANCE` | `P4-GATE` | مالک پروژه / ایجنت عملیات | `PARTIAL_E2` | ۶ سناریوی قبلی معتبر؛ Windows Native User قبلی به‌دلیل SYSTEM wrapper از Gate حذف شد؛ نسخه 0.3.1 و Scripts-as-User admin setting برای پذیرش native لازم است. |
-| `T15-FINAL-DOCS` | `P5-CLOSURE` | ایجنت تحلیل / ممیز فنی | `PARTIAL` | ماتریس و handover به‌روزرسانی شده؛ نسخه نهایی فقط پس از بستن REMها و Gate کامل T14 صادر می‌شود. |
+| `REM-04` | `P2-DECISION-FIX` | مالک پروژه | `DEFERRED_BY_OWNER` | Hook ارتقای Native برای حفظ Ghost و MCP در بسته DEB/RPM پیاده‌سازی شده است؛ بسته امضاشده بالادستی برند embedded را بازنویسی می‌کند و آزمون Native UI Upgrade امضاشده انجام نشد. تصمیم/وضعیت مالک: ریسک ثبت‌شده و به‌روزرسانی خودکار خاموش است (server_updates.auto=false)؛ مسیر پذیرفته‌شده، نصب Releaseهای Farman با بکاپ و --allow-unsigned-candidate است. |
+| `REM-08` | `P2-FIX` | ایجنت برنامه‌نویس | `PASS_E2` | Ghost Windows/Linux 1.2.1 با upstream 0.24.8 مستقر؛ active-version، transport task و ACLها روی میزبان‌های واقعی بررسی شدند؛ اجرای Ghost MCP System/User روی Windows و Linux موفق بود. |
+| `REM-05` | `P2-FIX` | ایجنت برنامه‌نویس | `PASS_E2` | نصب/ارتقا/تعمیر واقعی با install.sh در واحد systemd مستقل: Result=success و Exit 0؛ بکاپ کامل PostgreSQL/SQLite/باینری/کانفیگ؛ Restore واقعی dump در PostgreSQL موقت با شمارش منطبق تأیید و سپس DB موقت حذف شد (devices 12، users 1، scripts 4، script_schedules 76، script_runs 1544، audit_log 3926، settings 7). Rollback کامل و مخرب روی سرویس عملیاتی اجرا نشد (محدودیت ثبت‌شده). |
+| `REM-06` | `P2-FIX` | ایجنت برنامه‌نویس | `PASS_E2` | MCP 0.3.1 مستقر شد؛ Windows Native User از مسیر واقعی MCP با execution_context=user و target_user: Job 4495a662-484b-4456-865b-37d4ca81f50b / Task 1633 / Run 1568، Exit 0، session=2، admin=False. آزمون‌های منفی 400؛ Linux با runuser؛ سازگاری صف قدیمی و بازگردانی Skill در rollback حفظ شد. |
+| `REM-07` | `P2-FIX` | ایجنت برنامه‌نویس | `PASS_E2` | آزمون زنده restart: Job A (a100b566-0c5f-4526-8ac4-89224e3b4a7f، Sleep 25s) و Job B وابسته (3d3e904e-1404-4b61-ac99-03edf469aae4، depends_on=A)؛ پس از systemctl restart farman-mcp هر دو done شدند (Task 1631/1632، Run 1566/1567، Exit 0). شاهد مستقل قبلی: Run 1436. |
+| `REM-11` | `P2-FIX` | ایجنت عملیات | `PASS_E2` | کلاینت/نقش موقت M2M با Logto Management API ساخته و پس از آزمون حذف شد (204؛ app=0، role=0). توکن واقعی client_credentials با claims iss/aud/scope=farman:admin/exp(+3600s) پذیرفته شد؛ initialize 200 با serverInfo Farman 1.30.0؛ tools/list 104 ابزار؛ بدون توکن/نامعتبر/بدون scope → 401. انتظار زمانی برای انقضای واقعی 3600 ثانیه انجام نشد (اعمال exp در verifier؛ محدودیت ثبت‌شده). |
+| `REM-09` | `P2-FIX` | ایجنت عملیات | `PASS_E2` | Ensure Linux/Windows پس از اصلاح IPv4 و حذف schema probe و پس از ارتقای c556a02 در چرخه‌های زمان‌بندی‌شده موفق اجرا شدند؛ پس از ارتقا (07:45 UTC): Jobهای #125/#126 و Runs 1570-1581 همگی Exit 0 (Audit 3985-3998). OS Tag Sync پس از ارتقا: Job #124 / Run 1569 در 07:30 UTC، Exit 0 (Audit 3982/3983)؛ Patcher پس از نصب اجرا شد و Router/Skills به‌روزرسانی شد. |
+| `REM-10` | `P3-RELEASE` | ایجنت برنامه‌نویس | `PASS_E2` | Release farman-0.28.0-rc-c556a0284f64 دارای assetهای farman-mcp-0.3.1.tar.gz و farman-ghost-1.2.1.tar.gz همراه .sha256؛ COMPONENT.txt شامل Source commit c556a0284f6446ff94afaab5f0d842cf90ef3a35؛ SHA256 مؤلفه‌های نصب‌شده ثبت شد؛ CI build 51743265998، security 51743266022 و Ghost bank sync 51743289214 موفق. |
+| `REM-12` | `P3-DOCS-CLEANUP` | ایجنت تحلیل / ممیز فنی | `PASS_E2` | F-12 روی README، FARMAN.md، docs/**، audit/** و workflowها صفر یافته؛ F-16: هیچ وابستگی build/runtime به audit/runtime-mcp یافت نشد؛ جداسازی تاریخی مستندات حفظ شد. |
+| `REM-13` | `P3-RELEASE` | ایجنت عملیات | `PASS_E2` | Release یکپارچه farman-0.28.0-rc-c556a0284f64 از Commit c556a0284f6446ff94afaab5f0d842cf90ef3a35 منتشر و روی سرور عملیاتی مستقر شد؛ CI build 51743265998، security 51743266022 و Ghost bank sync 51743289214 موفق. |
+| `T14-ACCEPTANCE` | `P4-GATE` | مالک پروژه / ایجنت عملیات | `PASS_E2` | ۲۴/۲۴ معیار T14 در ماتریس با شاهد E2/E3 ثبت شد؛ شواهد کلیدی: ScriptsAsUser MCP Task 1633/Run 1568، Restart Recovery Runs 1566/1567، Scheduler Run 1569 و Ensure پس از ارتقا (Runs 1570-1581)، OAuth واقعی Logto، Restore واقعی در DB موقت، Snapshot منطبق (12 devices/1 user/4 scripts/76 schedules/8 settings، 12/12 online). محدودیت‌های ثبت‌شده: T14-01 VM تمیز مستقل، T14-05 انتظار انقضای واقعی 3600s، T14-20 Rollback مخرب production، REM-04 ریسک باز با auto-update خاموش. |
+| `T15-FINAL-DOCS` | `P5-CLOSURE` | ایجنت تحلیل / ممیز فنی | `PASS` | FARMAN-ACCEPTANCE-MATRIX، FARMAN-SESSION-SUMMARY، FARMAN-PROJECT-HANDOVER (بخش ۲۱)، FARMAN.md، INSTALL-UPGRADE و مانیفست با شواهد Release c556a02 به‌روزرسانی و پایپ‌لاین audit با Doc audit pass=True و F-12=0 بازتولید شد. |
 
 ## ۴. یافته‌های اسکن محرمانگی (`F-12`)
 

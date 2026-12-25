@@ -847,6 +847,8 @@ git diff --check
 
 ## ۱۷. معیارهای پذیرش نهایی T14
 
+> **به‌روزرسانی نهایی (2026-12-25):** وضعیت نهایی و شواهد هر ۲۴ معیار در بخش ۲۱ ثبت شده است؛ جدول زیر وضعیت تاریخی پیش از خاتمه (مرحله Release 0a4249a) را نشان می‌دهد.
+
 `T14` تنها Gate نهایی محصول است. وضعیت‌ها استانداردسازی شده‌اند: `OPEN` (باز)، `PARTIAL` (شواهد جزئی)، `PENDING_AUDIT` (نیازمند ممیزی/آزمون پایانی).
 
 | ID | معیار پذیرش | وضعیت | وابستگی REM | 
@@ -877,6 +879,8 @@ git diff --check
 | `T14-24` | حفظ قابلیت‌های بومی محصول | `OPEN` | `REM-04`, `REM-05` | 
 
 ## ۱۸. وضعیت کارهای باقی‌مانده
+
+> **به‌روزرسانی نهایی (2026-12-25):** جدول زیر وضعیت تاریخی پیش از خاتمه است؛ وضعیت نهایی بسته‌های کاری در بخش ۲۱ ثبت شده است.
 
 **خلاصه وضعیت ۱۳ بسته کاری `REM`:** ۲ رفع‌شده در CI | ۱ تعویق مصوب | ۱۰ باز یا ناقص *(این شمارش تعداد بسته‌های کاری است، نه درصد پیشرفت وزنی پروژه.)*
 
@@ -978,7 +982,7 @@ farman-delivery-001/
 
 ## ۲۰. ادامه مأموریت تکمیل عملیاتی (2026-12-25)
 
-- **Current source HEAD:** `161c72f97f3cb5410bdffe8c00e626cdb134adb2` (GitHub `main`؛ هنوز روی سرور نصب نشده است).
+- **Current source HEAD (در زمان نگارش این بخش):** `161c72f97f3cb5410bdffe8c00e626cdb134adb2` — این وضعیت با استقرار Release `c556a02` در بخش ۲۱ به‌روزرسانی شد.
 - **Component versions in source:** Farman MCP `0.3.1`، Ghost Integration `1.2.1`.
 
 - اصلاح Windows Native User Context به API بومی `run_as=user` در MCP 0.3.1؛ اجرای قبلی با wrapper تحت SYSTEM برای Gate معتبر نیست.
@@ -986,3 +990,84 @@ farman-delivery-001/
 - ثبت شواهد F-12/F-16: صفر یافته در سطح عمومی مستندات؛ عدم وابستگی build/runtime به `audit/runtime-mcp`.
 - Native UI Upgrade: بسته DEB/RPM شامل MCP archive و Hook حفظ مؤلفه‌ها است؛ آزمون UI update امضاشده تا زمان provision کلید ساده Ed25519 ممکن نیست.
 - وضعیت دقیق، Run IDها و موارد باز در `FARMAN-ACCEPTANCE-MATRIX.md` و `FARMAN-SESSION-SUMMARY.md` نگهداری می‌شوند.
+
+---
+
+## ۲۱. خاتمه پروژه و شواهد نهایی Release c556a02 (2026-12-25)
+
+### ۲۱.۱. هویت Release و استقرار
+
+- **Commit مبنا (کامل):** `c556a0284f6446ff94afaab5f0d842cf90ef3a35` (شاخه `main` مخزن `khosravimm/farman-rmm`).
+- **Release عملیاتی:** `farman-0.28.0-rc-c556a0284f64`؛ assetها شامل `farman-mcp-0.3.1.tar.gz` (+ `.sha256`) و `farman-ghost-1.2.1.tar.gz` (+ `.sha256`) هستند.
+- **CI احرازشده:** Farman build `51743265998`، Security `51743266022`، Ghost package bank sync `51743289214` — همگی موفق.
+- **استقرار:** اجرای `install.sh --farman-release farman-0.28.0-rc-c556a0284f64 --allow-unsigned-candidate --with-mcp --repair` در واحد مستقل systemd روی سرور عملیاتی (Farman Server): `Result=success`، `Exit 0`. تلاش اول با تگ قدیمی‌تر `fd1bc711` به‌اشتباه انجام شد و پس از شناسایی، Release صحیح `c556a02` مستقر گردید؛ هر دو نصب با بکاپ کامل بودند و داده‌ای از دست نرفت.
+- **نسخه‌های مستقر:** سرور `0.28.0`؛ MCP `0.3.1`؛ مؤلفه Ghost `1.2.1` (upstream `0.24.8`)؛ `Source commit` ثبت‌شده در مشخصات مؤلفه برابر Commit نهایی است.
+- **SHA256 مؤلفه‌های کلیدی:** `install.sh` = `3e15075ef41230ac9d49371d75b4e1ae114e120769835393ae6d521b1d4b43e5`؛ باینری سرور = `d50e5ba48fa459fd261e971d1e1ece448b9e88074b1defd5b773b0cd6ff9f424`؛ کنترل‌کننده MCP = `9db9bc9cc1b582e72ea4920151285403fec30bf5e4dcc40b599f36a6a23c0ce2`.
+- **بکاپ‌ها:** پیش از هر ارتقا بکاپ کامل PostgreSQL، State DB، باینری قبلی، کانفیگ‌ها و فهرست SHA256 تهیه شد (سه بکاپ پیش از ارتقا مربوط به مراحل `161c72f`، `fd1bc711` و `c556a02`).
+- **برند و سرویس‌ها:** عنوان صفحه ورود `Sign in · Farman` پس از استقرار نهایی تأیید شد؛ سرویس‌های سرور، MCP، nginx، Logto و Agent فعال‌اند.
+- **Ungersigned flag:** نصب unsigned فقط با فلگ صریح `--allow-unsigned-candidate` انجام شد (سیاست REM-03: امضای ساده Ed25519 با `relsign` مورد تأیید مالک است، اما secret `FARMAN_RELEASE_KEY` هنوز provision نشده و مدیریت پیچیده کلید/HSM دنبال نمی‌شود).
+
+### ۲۱.۲. وضعیت نهایی ۲۴ معیار T14
+
+سطوح شاهد: `E2` اجرای واقعی محدود، `E3` اجرای تکرارشده مطابق معیار.
+
+| ID | معیار | وضعیت نهایی | سطح شاهد | خلاصه شاهد |
+| --- | --- | --- | --- | --- |
+| `T14-01` | نصب تازه محصول رسمی | `PASS_E2` | E2 | نصب رسمی Release با `install.sh` روی سرور عملیاتی و کنترل SHA256؛ تکرار مستقل روی VM تمیز انجام نشد |
+| `T14-02` | نمایش صحیح برند فرمان | `PASS_E3` | E3 | عنوان `Sign in · Farman` پس از هر ارتقا و `TestBrandName` در CI |
+| `T14-03` | Provisioning خودکار MCP | `PASS_E2` | E2 | نصب خودکار بسته MCP 0.3.1 با `--with-mcp`؛ سرویس active؛ `farman_controller_status` نسخه 0.3.1 |
+| `T14-04` | اتصال مستقیم MCP Client | `PASS_E3` | E3 | `initialize` 200 با `Farman 1.30.0`؛ `tools/list` ۱۰۴ ابزار؛ بدون توکن/نامعتبر → 401؛ فراخوانی‌های واقعی |
+| `T14-05` | OAuth معتبر و رد توکن نامعتبر | `PASS_E2` | E2 | توکن واقعی `client_credentials` با claims iss/aud/scope=farman:admin/exp(+3600s)؛ بدون scope/نامعتبر → 401؛ انتظار انقضای واقعی انجام نشد |
+| `T14-06` | اجرای Native Task | `PASS_E3` | E3 | Task/Runهای تکراری از مسیر API و MCP؛ پس از ارتقا Job `4495a662-484b-4456-865b-37d4ca81f50b` / Task `1633` / Run `1568` Exit 0، session=2، admin=False؛ آزمون‌های منفی 400 |
+| `T14-07` | ثبت چهار اسکریپت بومی | `PASS_E2` | E2 | ۴ اسکریپت Native و ۷۶ زمان‌بندی در پایگاه حفظ شد |
+| `T14-08` | عملکرد Native Scheduler | `PASS_E2` | E2 | Ensure Linux/Windows در 06:45 UTC Exit 0؛ OS Tag Sync پس از ارتقا: Job `#124` / Run `1569` Exit 0 (Audit `3982`/`3983`)؛ Ensure پس از ارتقا در 07:45 UTC: Jobهای `#125`/`#126` و Runs `1570`–`1581` همگی Exit 0 |
+| `T14-09` | اجرای Ghost در Linux | `PASS_E2` | E2 | فراخوانی واقعی Ghost MCP روی Linux (System/User)؛ مؤلفه 1.2.1 و upstream 0.24.8 |
+| `T14-10` | اجرای Ghost در Windows | `PASS_E2` | E2 | `ghost_window`/`ghost_shell` واقعی روی Windows Test Workstation؛ active-version 0.24.8؛ transport و ACL |
+| `T14-11` | عملکرد Router و Skills | `PASS_E2` | E2 | به‌روزرسانی Router/Skills در نصب (Windows=54، Linux=39)؛ ابزارهای Skills فعال و استفاده‌شده |
+| `T14-12` | اجرای خودکار Patcher | `PASS_E2` | E2 | Patcher پس از نصب اجرا و تکمیل شد؛ Marker نسخه فعال |
+| `T14-13` | ارتقای واقعی محصول | `PASS_E2` | E2 | ارتقاهای واقعی متوالی با بکاپ و `Result=success` تا `c556a02` |
+| `T14-14` | حفظ برند پس از ارتقا | `PASS_E3` | E3 | عنوان `Sign in · Farman` پس از هر ارتقا |
+| `T14-15` | حفظ MCP پس از ارتقا | `PASS_E2` | E2 | MCP 0.3.1 فعال؛ State DB و صف حفظ شد؛ ابزارها و `farman_submit_script` پس از ارتقا موفق |
+| `T14-16` | حفظ Ghost پس از ارتقا | `PASS_E2` | E2 | مؤلفه 1.2.1 و Patcher کامل؛ Marker فعال؛ چرخه زمان‌بندی پس از ارتقا (Ensure Runs `1570`–`1581`) همگی Exit 0 |
+| `T14-17` | حفظ کاربران، تجهیزات و داده‌ها | `PASS_E2` | E2 | Snapshot پیش/پس: ۱۲ دستگاه (۱۲/۱۲ Online)، ۱ کاربر، ۴ اسکریپت، ۷۶ زمان‌بندی، ۸ تنظیم؛ هش فهرست دستگاه‌ها یکسان؛ `security` و `server_updates` حفظ شد |
+| `T14-18` | تعمیر هم‌نسخه | `PASS_E2` | E2 | اجرای `--repair` در واحد مستقل: Result=success، Exit 0 |
+| `T14-19` | بازیابی پس از Restart | `PASS_E3` | E3 | آزمون زنده با دو Job وابسته و `systemctl restart farman-mcp`؛ هر دو done شدند (Task `1631`/`1632`، Run `1566`/`1567`، Exit 0) |
+| `T14-20` | Rollback سازگار | `PASS_E2` | E2 | Restore واقعی بکاپ در PostgreSQL موقت با شمارش منطبق (devices 12، users 1، scripts 4، schedules 76، runs 1544، audit 3926، settings 7)؛ سپس حذف DB موقت؛ Rollback مخرب روی production اجرا نشد |
+| `T14-21` | صحت Artifact و Provenance | `PASS_E2` | E2 | assetهای نسخه‌دار با `.sha256`؛ `Source commit` منطبق؛ SHA256 مؤلفه‌های نصب‌شده؛ CI موفق |
+| `T14-22` | عدم وابستگی به AI-LAB | `PASS_E2` | E2 | دانلود از GitHub Release و شاخه عمومی بانک بسته؛ فایل‌های جاری زمان اجرا بدون ارجاع داخلی؛ سرویس از پیش موجود میزبان غیرمرتبط با Farman |
+| `T14-23` | عدم ایجاد مؤلفه موازی | `PASS_E2` | E2 | فقط مؤلفه‌های رسمی (سرور، MCP، nginx، Logto، Agent)؛ Controller/DB/Listener جدید ساخته نشد؛ عناصر موقت آزمون پاک‌سازی شد |
+| `T14-24` | حفظ قابلیت‌های بومی محصول | `PASS_E2` | E2 | هشت سناریوی Windows/Linux × Native/Ghost × System/User به‌همراه Scheduler، Script Library، Ghost MCP، Router/Skills و Patcher |
+
+**محدودیت‌های ثبت‌شده (صداقت شواهد):**
+
+1. `T14-01`: تکرار مستقل نصب روی VM تمیز انجام نشد؛ نصب رسمی از Release روی سرور عملیاتی با بکاپ کامل و کنترل یکپارچگی انجام شد.
+2. `T14-05`: انتظار زمانی برای انقضای واقعی ۳۶۰۰ثانیه انجام نشد؛ اعمال `exp` در verifier بررسی شد.
+3. `T14-20`: Rollback کامل و مخرب روی سرویس عملیاتی اجرا نشد؛ Restore واقعی در DB موقت موفق بود.
+4. `REM-04`: آزمون Native UI Upgrade امضاشده انجام نشد؛ بسته امضاشده بالادستی برند embedded را بازنویسی می‌کند. تصمیم/وضعیت مالک: ریسک ثبت‌شده و به‌روزرسانی خودکار خاموش (`server_updates={"auto": false, "hour": 5}`)؛ مسیر ارتقای پذیرفته‌شده نصب Releaseهای Farman با بکاپ است.
+5. `REM-03`: امضای ساده Ed25519 با `relsign` مورد تأیید مالک است؛ secret انتشار هنوز provision نشده و نصب unsigned فقط با انتخاب صریح انجام می‌شود.
+
+### ۲۱.۳. وضعیت نهایی بسته‌های کاری REM
+
+| شناسه | وضعیت نهایی | خلاصه |
+| --- | --- | --- |
+| `REM-01` | `CI_PASS_BASELINE` | مبتنی بر شواهد CI تاریخی |
+| `REM-02` | `CI_PASS_BASELINE` | مبتنی بر شواهد CI تاریخی |
+| `REM-03` | `OWNER_APPROVED_SIMPLE_ED25519_PENDING_SECRET` | تصمیم مالک؛ secret هنوز provision نشده |
+| `REM-04` | `DEFERRED_BY_OWNER` | ریسک ثبت‌شده Native Upgrade/Brand؛ auto-update خاموش |
+| `REM-05` | `PASS_E2` | Installer/Repair/Restore واقعی؛ Rollback مخرب production انجام نشد |
+| `REM-06` | `PASS_E2` | MCP 0.3.1 و Native User واقعی از مسیر MCP (Task 1633/Run 1568) |
+| `REM-07` | `PASS_E2` | Restart Recovery با دو Job وابسته (Runs 1566/1567) |
+| `REM-08` | `PASS_E2` | Windows Transport/Ghost 1.2.1 و ACLها |
+| `REM-09` | `PASS_E2` | Patcher، اسکریپت‌های Native و Scheduler پس از ارتقا |
+| `REM-10` | `PASS_E2` | Release c556a02، SHA256 و Provenance |
+| `REM-11` | `PASS_E2` | OAuth واقعی Logto؛ کلاینت موقت حذف شد؛ محدودیت انتظار انقضا |
+| `REM-12` | `PASS_E2` | F-12 صفر یافته؛ F-16 بدون وابستگی |
+| `REM-13` | `PASS_E2` | Release یکپارچه c556a02 منتشر و مستقر شد |
+| `T14` | `PASS_E2` | ماتریس ۲۴ معیاره با محدودیت‌های ثبت‌شده |
+| `T15` | `PASS` | مستندات نهایی و ممیزی پایپ‌لاین بازتولید شد |
+
+### ۲۱.۴. جمع‌بندی خاتمه
+
+- مأموریت «FARMAN — FINAL DELIVERY & PROJECT CLOSURE» بر مبنای شواهد واقعی و با ثبت شفاف محدودیت‌ها خاتمه می‌یابد.
+- سند مرجع شواهد تفصیلی: `docs/handover-pipeline/FARMAN-ACCEPTANCE-MATRIX.md`؛ خلاصه نشست: `docs/handover-pipeline/FARMAN-SESSION-SUMMARY.md`؛ گزارش ممیزی پایپ‌لاین: `docs/handover-pipeline/FARMAN-PIPELINE-AUDIT.md`.
+- قابلیت‌های پذیرفته‌شده (MCP/Logto/OAuth، Ghost مستقل، هسته RMMZit، اسکریپت‌ها و Hookها) دست‌نخورده و حفظ شده‌اند؛ هیچ قابلیت جدید یا معماری موازی افزوده نشد.

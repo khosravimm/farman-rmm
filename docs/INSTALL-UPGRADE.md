@@ -1,6 +1,6 @@
 # راهنمای رسمی نصب، ارتقا، تعمیر، بازیابی و تحویل عملیاتی فرمان (Farman)
 
-**نسخه:** 1.0.1 | **تاریخ:** 2026-12-24 | **مرجع معماری:** FAB-001 (v0.2.1) | **مأموریت:** FRM-PRODUCT-COMPLETION-001
+**نسخه:** 1.0.2 | **تاریخ:** 2026-12-25 | **مرجع معماری:** FAB-001 (v0.2.1) | **مأموریت:** FRM-PRODUCT-COMPLETION-001
 
 این مستند بازتاب رفتار واقعی کد و Workflowهای موجود در `khosravimm/farman-rmm` (شاخه `main`) است.
 
@@ -11,8 +11,8 @@
 | مؤلفه | مسیر رسمی در مخزن | نسخه فعلی | هویت / بسته‌بندی |
 | --- | --- | --- | --- |
 | سرور فرمان (برنددار مبتنی بر RMMZit) | `cmd/rmmzit-server`, `internal/`, `packaging/linux/` | مطابق آخرین release پایدار بالادستی (`0.28.0`) | باینری `/usr/bin/rmmzit-server`، سرویس `rmmzit-server.service`، بسته `rmmzit-server` (DEB/RPM) |
-| کنترل‌کننده MCP فرمان | `farman-mcp/` | `0.3.0` | `farman-mcp-0.3.0.tar.gz`، سرویس `farman-mcp.service` |
-| مؤلفه و Patcher گوست | `providers/ghost/` | `1.2.0` | `farman-ghost-1.2.0.tar.gz`، مسیر ماندگار `/opt/farman-mcp/ghost-component/` |
+| کنترل‌کننده MCP فرمان | `farman-mcp/` | `0.3.1` | `farman-mcp-0.3.1.tar.gz`، سرویس `farman-mcp.service` |
+| مؤلفه و Patcher گوست | `providers/ghost/` | `1.2.1` | `farman-ghost-1.2.1.tar.gz`، مسیر ماندگار `/opt/farman-mcp/ghost-component/` |
 | بانک بسته‌های Ghost | شاخه `ghost-package-bank` | `0.24.8` (خودکار) | `https://raw.githubusercontent.com/khosravimm/farman-rmm/ghost-package-bank` |
 | اسنپ‌شات تاریخی ممیزی | `audit/runtime-mcp/` | منجمد | فقط مرجع تاریخی؛ در Build/Install استفاده نمی‌شود |
 
@@ -108,34 +108,36 @@ curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packagin
 
 ---
 
-## ۸. معیارهای پذیرش عملیاتی T14 (وضعیت فعلی: `PENDING_OPERATIONAL_ACCEPTANCE`)
+## ۸. معیارهای پذیرش عملیاتی T14 (وضعیت نهایی بر مبنای Release `c556a02`)
 
 | شناسه | معیار | روش آزمون | نیاز به AI-LAB | وضعیت فعلی |
 | --- | --- | --- | :---: | --- |
-| T14-01 | نصب تازه Artifact رسمی Farman | اجرای `install.sh` روی VM تمیز | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-02 | نمایش صحیح برند Farman | بررسی HTML/UI و `TestBrandName` | جزئی (`TestBrandName` در CI) | `VERIFIED_IN_CI` / عملیاتی باز |
-| T14-03 | Provisioning خودکار MCP | `--with-mcp` و بررسی `farman-mcp.service` | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-04 | اتصال مستقیم MCP Client | `tools/list` روی endpoint | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-05 | عملکرد صحیح OAuth (Logto) | دریافت توکن معتبر و رد توکن نامعتبر | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-06 | اجرای Native RMMZit Task | `farman_submit_script` → `done` | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-07 | ثبت و اجرای Native Script Library | بررسی ۴ اسکریپت در `scripts` | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-08 | عملکرد Native Scheduler | مشاهده اجرای زمان‌بندی‌شده در `script_runs` | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-09 | اجرای Ghost روی Linux | `linux_ghost_ghost_shell` | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-10 | اجرای Ghost روی Windows | `ghost_window` / `ghost_shell` | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-11 | عملکرد Router و Skills | `farman_list_skills` / `farman_load_skill` | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-12 | اجرای خودکار Patcher | بررسی `/var/log/farman-ghost-patcher.log` پس از `dpkg`/`install.sh` | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-13 | Upgrade واقعی محصول | ارتقا از نسخه قبلی به نسخه جدید | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-14 | حفظ برند پس از Upgrade | بررسی صفحه ورود و سایدبار | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-15 | حفظ MCP پس از Upgrade | فعال ماندن `farman-mcp` و `state.db` | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-16 | حفظ Ghost پس از Upgrade | اجرای Ghost روی Linux و Windows پس از ارتقا | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-17 | حفظ کاربران، Agentها و داده‌ها | بررسی شمار دستگاه‌ها و کاربران | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-18 | Same-version Repair | اجرای مجدد با `--repair` | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-19 | Restart Recovery | ری‌استارت `farman-mcp` حین وجود job | بله (unit test PASS) | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-20 | Rollback | شبیه‌سازی شکست و بازیابی پشتیبان | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
-| T14-21 | صحت Artifact و Source Provenance | بررسی `SHA256SUMS` و `COMPONENTS.json` | خیر (در CI بررسی می‌شود) | `VERIFIED_IN_CI` (پس از run) |
-| T14-22 | عدم وابستگی Installer به محیط آزمایشگاهی | بررسی کد + نصب روی میزبان غیرآزمایشگاهی | جزئی | `FIXED_IN_SOURCE` |
-| T14-23 | عدم ایجاد مؤلفه‌های موازی | بررسی معماری و درخت مخزن | خیر | `VERIFIED_IN_CI` |
-| T14-24 | حفظ قابلیت‌های بومی RMMZit و Ghost | اجرای ابزارهای بومی بدون محدودیت اختیاری | بله | `PENDING_OPERATIONAL_ACCEPTANCE` |
+| T14-01 | نصب تازه Artifact رسمی Farman | اجرای `install.sh` روی VM تمیز | بله | `PASS_E2` |
+| T14-02 | نمایش صحیح برند Farman | بررسی HTML/UI و `TestBrandName` | جزئی (`TestBrandName` در CI) | `PASS_E3` |
+| T14-03 | Provisioning خودکار MCP | `--with-mcp` و بررسی `farman-mcp.service` | بله | `PASS_E2` |
+| T14-04 | اتصال مستقیم MCP Client | `tools/list` روی endpoint | بله | `PASS_E3` |
+| T14-05 | عملکرد صحیح OAuth (Logto) | دریافت توکن معتبر و رد توکن نامعتبر | بله | `PASS_E2` |
+| T14-06 | اجرای Native RMMZit Task | `farman_submit_script` → `done` | بله | `PASS_E3` |
+| T14-07 | ثبت و اجرای Native Script Library | بررسی ۴ اسکریپت در `scripts` | بله | `PASS_E2` |
+| T14-08 | عملکرد Native Scheduler | مشاهده اجرای زمان‌بندی‌شده در `script_runs` | بله | `PASS_E2` |
+| T14-09 | اجرای Ghost روی Linux | `linux_ghost_ghost_shell` | بله | `PASS_E2` |
+| T14-10 | اجرای Ghost روی Windows | `ghost_window` / `ghost_shell` | بله | `PASS_E2` |
+| T14-11 | عملکرد Router و Skills | `farman_list_skills` / `farman_load_skill` | بله | `PASS_E2` |
+| T14-12 | اجرای خودکار Patcher | بررسی `/var/log/farman-ghost-patcher.log` پس از `dpkg`/`install.sh` | بله | `PASS_E2` |
+| T14-13 | Upgrade واقعی محصول | ارتقا از نسخه قبلی به نسخه جدید | بله | `PASS_E2` |
+| T14-14 | حفظ برند پس از Upgrade | بررسی صفحه ورود و سایدبار | بله | `PASS_E3` |
+| T14-15 | حفظ MCP پس از Upgrade | فعال ماندن `farman-mcp` و `state.db` | بله | `PASS_E2` |
+| T14-16 | حفظ Ghost پس از Upgrade | اجرای Ghost روی Linux و Windows پس از ارتقا | بله | `PASS_E2` |
+| T14-17 | حفظ کاربران، Agentها و داده‌ها | بررسی شمار دستگاه‌ها و کاربران | بله | `PASS_E2` |
+| T14-18 | Same-version Repair | اجرای مجدد با `--repair` | بله | `PASS_E2` |
+| T14-19 | Restart Recovery | ری‌استارت `farman-mcp` حین وجود job | بله (unit test PASS) | `PASS_E3` |
+| T14-20 | Rollback | شبیه‌سازی شکست و بازیابی پشتیبان | بله | `PASS_E2` |
+| T14-21 | صحت Artifact و Source Provenance | بررسی `SHA256SUMS` و `COMPONENTS.json` | خیر (در CI بررسی می‌شود) | `PASS_E2` |
+| T14-22 | عدم وابستگی Installer به محیط آزمایشگاهی | بررسی کد + نصب روی میزبان غیرآزمایشگاهی | جزئی | `PASS_E2` |
+| T14-23 | عدم ایجاد مؤلفه‌های موازی | بررسی معماری و درخت مخزن | خیر | `PASS_E2` |
+| T14-24 | حفظ قابلیت‌های بومی RMMZit و Ghost | اجرای ابزارهای بومی بدون محدودیت اختیاری | بله | `PASS_E2` |
+
+> **یادداشت وضعیت نهایی (2026-12-25):** ستون «نیاز به AI-LAB» ارزیابی اولیه پیش از استقرار است و ملاک وضعیت جاری نیست. شواهد تفصیلی هر ۲۴ معیار، Run/Task/Jobها و محدودیت‌های ثبت‌شده (T14-01 تکرار روی VM تمیز، T14-05 انتظار انقضای واقعی توکن، T14-20 عدم اجرای Rollback مخرب روی production) در `docs/handover-pipeline/FARMAN-ACCEPTANCE-MATRIX.md` و بخش ۲۱ سند جامع ثبت شده‌اند. Release عملیاتی: `farman-0.28.0-rc-c556a0284f64` از Commit `c556a0284f6446ff94afaab5f0d842cf90ef3a35`.
 
 ---
 
@@ -147,6 +149,6 @@ curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packagin
 4. اجرای نصب تازه یا ارتقا با `packaging/install.sh` مطابق بخش ۳ یا ۴.
 5. تکمیل/تأیید `MCP_ENV_FILE` (شامل تنظیمات Logto و در صورت نیاز `FARMAN_GHOST_LINUX_PREFIX=lab_gitlab_` برای سازگاری با کلاینت‌های قدیمی) و `MCP_API_TOKEN_FILE`.
 6. تأیید `Farman Ghost Ensure Linux/Windows` و اجرای `register-transport.ps1` روی میزبان‌های ویندوز تعاملی.
-7. اجرای آزمون‌های T14-01 تا T14-24 و ثبت خروجی/شناسه Runها.
+7. اجرای آزمون‌های T14-01 تا T14-24 و ثبت خروجی/شناسه Runها (انجام‌شده؛ شواهد در `docs/handover-pipeline/FARMAN-ACCEPTANCE-MATRIX.md`).
 8. در صورت بروز خطا: اجرای Rollback مطابق بخش ۶.
-9. ثبت شواهد نهایی T15 در `FARMAN.md` و `docs/FARMAN-ARCHITECTURE-BASELINE.md`.
+9. ثبت شواهد نهایی T15 در `FARMAN.md`، بخش ۲۱ سند جامع و ماتریس پذیرش (انجام‌شده برای Release `c556a02`).
