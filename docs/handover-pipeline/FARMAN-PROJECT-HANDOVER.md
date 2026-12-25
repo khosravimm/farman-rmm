@@ -1071,3 +1071,31 @@ farman-delivery-001/
 - مأموریت «FARMAN — FINAL DELIVERY & PROJECT CLOSURE» بر مبنای شواهد واقعی و با ثبت شفاف محدودیت‌ها خاتمه می‌یابد.
 - سند مرجع شواهد تفصیلی: `docs/handover-pipeline/FARMAN-ACCEPTANCE-MATRIX.md`؛ خلاصه نشست: `docs/handover-pipeline/FARMAN-SESSION-SUMMARY.md`؛ گزارش ممیزی پایپ‌لاین: `docs/handover-pipeline/FARMAN-PIPELINE-AUDIT.md`.
 - قابلیت‌های پذیرفته‌شده (MCP/Logto/OAuth، Ghost مستقل، هسته RMMZit، اسکریپت‌ها و Hookها) دست‌نخورده و حفظ شده‌اند؛ هیچ قابلیت جدید یا معماری موازی افزوده نشد.
+
+## ۲۲. ارتقای RMMZit v0.29.1 و استقرار Release 38ceb70 (2026-12-25)
+
+### ۲۲.۱. مبنا، ادغام و انتشار
+- **Upstream:** RMMZit `v0.29.1` (`b503e377e7d750cfee6ef1700b330565afb143f6`، برابر با `main` بالادستی) در Commit `19fa45a49d4fa0a30fbf037f195afee7f5596f1c` بدون conflict ادغام شد؛ Hookهای Farman در `packaging/linux/server-postinstall.sh` (MCP و Ghost) در کنار سخت‌سازی `as_console` بالادستی حفظ شدند.
+- **Build pin:** `.github/workflows/farman-build.yml` به `tag="v0.29.1"` و `expected_commit="b503e377e7d750cfee6ef1700b330565afb143f6"` به‌روزرسانی و در Commit `38ceb70a2f6ac156f7d40d1b37ddf231cf55da85` push شد؛ `docs/INSTALL-UPGRADE.md` نیز هم‌زمان به‌روزرسانی شد.
+- **کنترل محلی:** `go test ./internal/web -run '^TestBrandName$'`، `go build ./...`، تست‌های MCP (۱۴ تست، ۱ skip)، Ghost (۵ تست، ۱ skip)، پایپ‌لاین (۴ تست) و `bash -n` اسکریپت‌های `install.sh`، `server-postinstall.sh` و `providers/ghost/post-install.sh` همگی موفق.
+- **CI و Release:** Farman build `51753616606` (build و publish هر دو success)، Security `51753616588` success، OpenSSF Scorecard `51753616537` success. Release `farman-0.29.1-rc-38ceb70a2f6a` (prerelease، unsigned candidate) با دارایی‌های کامل منتشر شد؛ `install.sh` SHA256 `3e15075ef41230ac9d49371d75b4e1ae114e120769835393ae6d521b1d4b43e5`.
+- **عدم استفاده از Install در Native UI:** بسته امضاشده بالادستی برند embedded را بازنویسی می‌کند (REM-04)؛ auto-update سرور همچنان خاموش است.
+
+### ۲۲.۲. بکاپ و استقرار عملیاتی
+- **بکاپ پیش از ارتقا:** `/var/backups/farman/pre-upgrade-38ceb70-20261225T082431Z` شامل dump استاندارد PostgreSQL (لیست با root تأیید شد)، `state.db` با `integrity_check=ok`، باینری قبلی، کانفیگ‌ها، آرشیو مؤلفه‌ها، شمارش‌های مبنا و MD5 فهرست دستگاه‌ها.
+- **نصب:** `install.sh --farman-release farman-0.29.1-rc-38ceb70a2f6a --allow-unsigned-candidate --with-mcp --repair` در واحد مستقل systemd با `Result=success`، `ExecMainStatus=0` و `UPGRADE_SCRIPT_EXIT=0`؛ لاگ شامل نصب MCP (`Farman MCP 0.3.1 installed and active`)، اجرای Patcher، به‌روزرسانی Ghost (`Farman Ghost post-install completed (ghost=0.24.8, rmmzit=0.29.1)`) و خلاصه نصب.
+- **مؤلفه‌های مستقر:** Server `0.29.1` (`/usr/bin/rmmzit-server -version` = `rmmzit-server 0.29.1`)، MCP `0.3.1` (`CONTROLLER_VERSION`)، Ghost component `1.2.1` (upstream `0.24.8`).
+- **سرویس‌ها:** `rmmzit-server`, `farman-mcp`, `nginx`, `farman-logto`, `rmmzit-agent` همگی active؛ لاگ سرور شروع `version=0.29.1` و بدون خطای ERROR/WARN پس از ارتقا.
+
+### ۲۲.۳. تأیید پس از ارتقا
+- **داده‌ها:** برابری با مبنا — ۱۲ دستگاه، ۱ کاربر، ۴ اسکریپت، ۷۶ زمان‌بندی، ۸ تنظیم؛ MD5 فهرست دستگاه‌ها `ff149cab6e63d2d5ecbb2a279009f9cc` مطابق مبنا؛ هر ۱۲ دستگاه در ۱۰ دقیقه اخیر Online.
+- **تنظیمات:** `security` شامل `scripts_as_user: true` حفظ شد؛ `server_updates={"auto": false, "hour": 5}` بدون تغییر.
+- **برند و پورت‌ها:** عنوان `Sign in · Farman`؛ console روی 8443، MCP روی 127.0.0.1:8765، Logto روی 3001/3002، nginx روی 9443.
+- **MCP:** سرویس active، `state.db` با `integrity_check=ok`، endpoint روی loopback پاسخ 401 (OAuth فعال)؛ صف `sequence_jobs` سالم (آخرین رکورد `done`).
+- **اجرای اسکریپت پس از ارتقا:** از مسیر API، Task `1647` / Run `1582` روی یک دستگاه با Exit 0 (خروجی مورد انتظار) و رکورد Audit `4001`.
+- **زمان‌بند پس از ارتقا:** هر دو زمان‌بندی Ensure (گروه‌های برچسب ۱ و ۲، دقیقهٔ 735 محلی) در 08:45 UTC اجرا شدند؛ Runs `1585`–`1596` روی ۱۲ دستگاه همگی Exit 0 و Audit `4009`–`4020`؛ بدون خطای ERROR/WARN در لاگ سرور.
+
+### ۲۲.۴. وضعیت ریسک‌ها و محدودیت‌ها
+- **REM-04** بدون تغییر (`DEFERRED_BY_OWNER`؛ auto-update خاموش، نصب فقط با Release برنددار Farman و بکاپ).
+- **REM-03** بدون تغییر (`OWNER_APPROVED_SIMPLE_ED25519_PENDING_SECRET`)؛ Release فعلی unsigned candidate است و نصب با انتخاب صریح انجام شد.
+- معماری جدید، Controller/DB/Listener جدید یا قابلیت جدیدی اضافه نشد؛ قابلیت‌های پذیرفته‌شده حفظ شدند.

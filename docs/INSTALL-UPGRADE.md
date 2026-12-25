@@ -137,7 +137,7 @@ curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packagin
 | T14-23 | عدم ایجاد مؤلفه‌های موازی | بررسی معماری و درخت مخزن | خیر | `PASS_E2` |
 | T14-24 | حفظ قابلیت‌های بومی RMMZit و Ghost | اجرای ابزارهای بومی بدون محدودیت اختیاری | بله | `PASS_E2` |
 
-> **یادداشت وضعیت نهایی (2026-12-25):** ستون «نیاز به AI-LAB» ارزیابی اولیه پیش از استقرار است و ملاک وضعیت جاری نیست. شواهد تفصیلی هر ۲۴ معیار، Run/Task/Jobها و محدودیت‌های ثبت‌شده (T14-01 تکرار روی VM تمیز، T14-05 انتظار انقضای واقعی توکن، T14-20 عدم اجرای Rollback مخرب روی production) در `docs/handover-pipeline/FARMAN-ACCEPTANCE-MATRIX.md` و بخش ۲۱ سند جامع ثبت شده‌اند. Release عملیاتی: `farman-0.28.0-rc-c556a0284f64` از Commit `c556a0284f6446ff94afaab5f0d842cf90ef3a35`.
+> **یادداشت وضعیت نهایی (2026-12-25):** ستون «نیاز به AI-LAB» ارزیابی اولیه پیش از استقرار است و ملاک وضعیت جاری نیست. شواهد تفصیلی هر ۲۴ معیار، Run/Task/Jobها و محدودیت‌های ثبت‌شده (T14-01 تکرار روی VM تمیز، T14-05 انتظار انقضای واقعی توکن، T14-20 عدم اجرای Rollback مخرب روی production) در `docs/handover-pipeline/FARMAN-ACCEPTANCE-MATRIX.md` و بخش ۲۱ سند جامع ثبت شده‌اند. Release عملیاتی جاری: `farman-0.29.1-rc-38ceb70a2f6a` از Commit `38ceb70a2f6ac156f7d40d1b37ddf231cf55da85` (سرور `0.29.1`، MCP `0.3.1`، Ghost `1.2.1` / upstream `0.24.8`)؛ Release پیشین: `farman-0.28.0-rc-c556a0284f64` از Commit `c556a0284f6446ff94afaab5f0d842cf90ef3a35`. جزئیات ارتقا در `FARMAN.md` بخش «Upgrade to RMMZit v0.29.1» ثبت شده است.
 
 ---
 
