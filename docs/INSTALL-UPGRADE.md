@@ -10,7 +10,7 @@
 
 | مؤلفه | مسیر رسمی در مخزن | نسخه فعلی | هویت / بسته‌بندی |
 | --- | --- | --- | --- |
-| سرور فرمان (برنددار مبتنی بر RMMZit) | `cmd/rmmzit-server`, `internal/`, `packaging/linux/` | مطابق آخرین release پایدار بالادستی (`0.28.0`) | باینری `/usr/bin/rmmzit-server`، سرویس `rmmzit-server.service`، بسته `rmmzit-server` (DEB/RPM) |
+| سرور فرمان (برنددار مبتنی بر RMMZit) | `cmd/rmmzit-server`, `internal/`, `packaging/linux/` | مطابق آخرین release پایدار بالادستی (`0.29.1`) | باینری `/usr/bin/rmmzit-server`، سرویس `rmmzit-server.service`، بسته `rmmzit-server` (DEB/RPM) |
 | کنترل‌کننده MCP فرمان | `farman-mcp/` | `0.3.1` | `farman-mcp-0.3.1.tar.gz`، سرویس `farman-mcp.service` |
 | مؤلفه و Patcher گوست | `providers/ghost/` | `1.2.1` | `farman-ghost-1.2.1.tar.gz`، مسیر ماندگار `/opt/farman-mcp/ghost-component/` |
 | بانک بسته‌های Ghost | شاخه `ghost-package-bank` | `0.24.8` (خودکار) | `https://raw.githubusercontent.com/khosravimm/farman-rmm/ghost-package-bank` |

@@ -29,8 +29,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v0.28.0"
-          expected_commit="2c09c0cd5e6d4c442566b0bc225031e0917bd413"
+          tag="v0.29.1"
+          expected_commit="b503e377e7d750cfee6ef1700b330565afb143f6"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           git fetch --no-tags https://github.com/Max-Zit/rmmzit.git "refs/tags/$tag"
           release=$(git rev-parse 'FETCH_HEAD^{commit}')
