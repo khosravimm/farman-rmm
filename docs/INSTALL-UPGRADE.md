@@ -170,4 +170,10 @@ curl -fsSL https://raw.githubusercontent.com/khosravimm/farman-rmm/main/packagin
 
 **Mirror داخلی:** پوشه روی سرور داخلی با همان فایل‌های امضاشده و `RMMZIT_UPDATE_SOURCE=https://updates.example.com/farman` یا `file:///srv/farman-releases`.
 
-**وضعیت:** کد آماده و تست‌شده است اما روی سرور عملیاتی فعال نشده. فعال‌سازی نیازمند ثبت Secret، انتشار اولین Release رولینگ امضاشده روی farman-latest، و نصب بیلد برنددار جدید است. تا آن زمان مسیر عملیاتی install.sh با بکاپ است و server_updates.auto=false می‌ماند.
+**وضعیت:** فعال است. Release امضاشده روی `farman-latest` منتشر شده و روی `LAB-RMMZit` (id=12) نصب شده؛ `RMMZIT_UPDATE_SOURCE` در `server.env` برقرار است و هر سه سرویس فعال‌اند.
+
+## ۶. اسکریپت نصب نسخه‌دار — ۲۰۲۶-۱۲-۲۵
+
+- نسخه اسکریپت در سر اسکریپت پین شده: `FARMAN_INSTALLER_VERSION="1.0.0"` در `packaging/install.sh`؛ هنگام اجرا در ابتدای خروجی و در خلاصهٔ پایان چاپ می‌شود و فلگ `--installer-version` فقط همان را چاپ می‌کند.
+- بیلد/انتشار بدون نسخه پین‌شده متوقف می‌شود و `INSTALLER_VERSION` کنار `install.sh` منتشر می‌شود؛ در `COMPONENTS.json` هم فیلد `installer_version` ثبت می‌شود.
+- اسکریپت از stdin پایپ هرگز چیزی نمی‌خواند و `server.env` مدیر را با `CHANGE_ME` بازنویسی نمی‌کند (اصلاح کامیت `0e6756f`).

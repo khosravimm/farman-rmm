@@ -33,7 +33,13 @@ go run ./tools/relsign verify -dir "$DIST" -file "$FIRST_SRV" >/dev/null
 PKG_DEB="rmmzit-server_${V}_amd64.deb"
 PKG_RPM="rmmzit-server-${V}-1.x86_64.rpm"
 for f in "$PKG_DEB" "$PKG_RPM"; do [ -f "$DIST/$f" ] || { echo "$DIST/$f missing" >&2; exit 1; }; done
-ASSETS=("$DIST/manifest.json" "$DIST/manifest.json.sig" "$DIST/$PKG_DEB" "$DIST/$PKG_RPM")
+[ -f "$DIST/install.sh" ] || { echo "$DIST/install.sh missing; package the versioned installer first" >&2; exit 1; }
+INSTALLER_VERSION=$(sed -n 's/^FARMAN_INSTALLER_VERSION="\([^"]*\)"$/\1/p' "$DIST/install.sh")
+[ -n "$INSTALLER_VERSION" ] || { echo "$DIST/install.sh has no pinned FARMAN_INSTALLER_VERSION" >&2; exit 1; }
+case "$INSTALLER_VERSION" in *[!0-9.]*) echo "bad installer version: $INSTALLER_VERSION" >&2; exit 1 ;; esac
+printf '%s\n' "$INSTALLER_VERSION" > "$DIST/INSTALLER_VERSION"
+echo "installer version: $INSTALLER_VERSION"
+ASSETS=("$DIST/manifest.json" "$DIST/manifest.json.sig" "$DIST/$PKG_DEB" "$DIST/$PKG_RPM" "$DIST/install.sh" "$DIST/INSTALLER_VERSION")
 for f in "$DIST"/rmmzit-agent-*; do [ -f "$f" ] && ASSETS+=("$f"); done
 if gh release view farman-latest --repo "$REPO" >/dev/null 2>&1; then
   gh release upload farman-latest --repo "$REPO" --clobber "${ASSETS[@]}"

@@ -116,6 +116,8 @@ jobs:
         run: |
           set -euo pipefail
           cp packaging/install.sh dist/install.sh
+          sed -n 's/^FARMAN_INSTALLER_VERSION="\([^"]*\)"$/\1/p' packaging/install.sh > dist/INSTALLER_VERSION
+          grep -q '^[0-9][0-9.]*$' dist/INSTALLER_VERSION || { echo "::error::packaging/install.sh has no pinned FARMAN_INSTALLER_VERSION"; exit 1; }
           cp THIRD_PARTY_LICENSES.md dist/THIRD_PARTY_LICENSES.md
           git rev-parse HEAD > dist/SOURCE_COMMIT
           printf '%s\n' "$FARMAN_VERSION" > dist/VERSION
@@ -131,6 +133,7 @@ jobs:
               "product": "Farman",
               "package_identity": "rmmzit-server",
               "server_version": os.environ["FARMAN_VERSION"],
+              "installer_version": (dist / "INSTALLER_VERSION").read_text().strip() if (dist / "INSTALLER_VERSION").exists() else None,
               "source_commit": (dist / "SOURCE_COMMIT").read_text().strip(),
               "upstream_repo": "https://github.com/Max-Zit/rmmzit",
               "upstream_commit": os.environ["UPSTREAM_COMMIT"],

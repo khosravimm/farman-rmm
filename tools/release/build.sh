@@ -56,6 +56,8 @@ cp "dist/rmmzit-agent-$V-x64.msi" "dist/rmmzit-agent-$V-x64.json" "dist/rmmzit-a
    "dist/rmmzit-server-$V-linux-amd64" "dist/rmmzit-server-$V-windows-amd64.exe" \
    "dist/rmmzit-server_${V}_amd64.deb" "dist/rmmzit-server-${V}-1.x86_64.rpm" \
    "dist/THIRD_PARTY_LICENSES-$V.md" packaging/install.sh "$R/"
+printf '%s\n' "$(sed -n 's/^FARMAN_INSTALLER_VERSION="\([^"]*\)"$/\1/p' packaging/install.sh)" > "$R/INSTALLER_VERSION"
+grep -q '^[0-9][0-9.]*$' "$R/INSTALLER_VERSION" || { echo "packaging/install.sh has no pinned FARMAN_INSTALLER_VERSION" >&2; exit 1; }
 (cd "$R" && sha256sum $(ls | grep -v '^SHA256SUMS') > SHA256SUMS)
 if [ -f "$KEY" ]; then
   go run ./tools/relsign sign -key "$KEY" -version "$V" -dir "$R" ${NOTES:+-notes "$NOTES"}

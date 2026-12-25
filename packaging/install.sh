@@ -1,5 +1,7 @@
 #!/bin/sh
 # Official Farman server installer / upgrader / repair script.
+# FARMAN_INSTALLER_VERSION=1.0.0
+# Installer version: 1.0.0 (pinned here; releases and COMPONENTS.json record it).
 # Keeps native RMMZit package identity (rmmzit-server), service name,
 # configuration (/etc/rmmzit/server.env), PostgreSQL data and agent protocol.
 #
@@ -8,6 +10,7 @@
 # MCP component + versioned Ghost component patcher).
 #
 # Options (sh -s -- OPTIONS when piped):
+#   --installer-version         print installer version and exit
 #   --farman-release TAG          install specific Farman release tag
 #   --version X                   install upstream version X (with --upstream)
 #   --upstream                    install signed upstream MaxZit package (NO Farman brand)
@@ -31,6 +34,7 @@
 # PostgreSQL data, users, enrolled agents, configuration and Farman branding.
 set -eu
 
+FARMAN_INSTALLER_VERSION="1.0.0"
 FARMAN_REPO="khosravimm/farman-rmm"
 FARMAN_RELEASES="https://github.com/${FARMAN_REPO}/releases"
 UPSTREAM_RELEASES="https://github.com/Max-Zit/rmmzit/releases"
@@ -96,10 +100,13 @@ while [ $# -gt 0 ]; do
         --rmmzit-token-file) RMMZIT_TOKEN_FILE=${2:?}; shift 2 ;;
         --ghost-bank-url) GHOST_BANK_URL=${2:?}; shift 2 ;;
         --skip-ghost) SKIP_GHOST=1; shift ;;
-        -h|--help) sed -n '2,32p' "$0" 2>/dev/null || true; exit 0 ;;
+        --installer-version) printf 'Farman installer %s\n' "$FARMAN_INSTALLER_VERSION"; exit 0 ;;
+        -h|--help) sed -n '2,36p' "$0" 2>/dev/null || true; exit 0 ;;
         *) die "unknown option $1" ;;
     esac
 done
+
+say "Farman installer $FARMAN_INSTALLER_VERSION"
 
 [ "$(id -u)" = 0 ] || die "run as root (sudo sh)"
 [ "$(uname -m)" = x86_64 ] || die "the Farman/RMMZit server packages are built for x86_64 (amd64)"
@@ -593,6 +600,7 @@ fi
 IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "src") print $(i + 1)}' || true)
 echo
 say "Installation summary"
+echo "  Installer:    Farman installer $FARMAN_INSTALLER_VERSION"
 echo "  Server:       $SERVER_STATUS"
 echo "  Web console:  https://${IP:-<this server>}:8443"
 echo "  MCP:          $MCP_STATUS"
@@ -601,5 +609,5 @@ if [ "$MCP_STATUS" = "not-installed" ] || [ "$GHOST_STATUS" = "skipped (MCP not 
     echo "  NOTE: Base server is running, but full Farman (MCP + Ghost) is NOT yet installed."
 fi
 if [ -f /var/lib/rmmzit/setup-token.txt ]; then
-    echo "  Setup token:  $(cat /var/lib/rmmzit/setup-token.txt)"
+    echo "  Setup token:  (stored in /var/lib/rmmzit/setup-token.txt; not printed)"
 fi
