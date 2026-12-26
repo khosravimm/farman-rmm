@@ -134,6 +134,9 @@ func (s *Server) handleUserUpdate(w http.ResponseWriter, r *http.Request) {
 		s.showUser(w, r, http.StatusBadRequest, u, storeErr(err))
 		return
 	}
+	if disabled || role != store.RoleAdmin {
+		s.dropConnects(u.ID)
+	}
 	s.audit(r, "user.update", "user:"+u.Username, "role %s, all customers %v, customers %v, disabled %v", role, all, ids, disabled)
 	s.redirect(w, r, "/users/"+strconv.FormatInt(u.ID, 10), "Saved.")
 }
@@ -147,11 +150,13 @@ func (s *Server) handleUserPassword(w http.ResponseWriter, r *http.Request) {
 		s.showUser(w, r, http.StatusBadRequest, u, "This account signs in through its directory; its password is changed there.")
 		return
 	}
+	s.dropConnects(u.ID) // before, so none is exchanged in between, and after
 	if err := s.store.SetPassword(r.Context(), u.ID, r.FormValue("password"), true, ""); err != nil {
 		s.showUser(w, r, http.StatusBadRequest, u, storeErr(err))
 		return
 	}
-	s.audit(r, "user.password", "user:"+u.Username, "password set by an administrator; all sessions of the user ended")
+	s.dropConnects(u.ID)
+	s.audit(r, "user.password", "user:"+u.Username, "password set by an administrator; all sessions and API tokens of the user ended, waiting work of the user was cancelled")
 	s.redirect(w, r, "/users/"+strconv.FormatInt(u.ID, 10), "Password set. The user must change it at the next sign-in.")
 }
 
@@ -164,11 +169,13 @@ func (s *Server) handleUserReset2FA(w http.ResponseWriter, r *http.Request) {
 		s.showUser(w, r, http.StatusBadRequest, u, "You cannot reset your own two-factor sign-in; ask another administrator.")
 		return
 	}
+	s.dropConnects(u.ID)
 	if err := s.store.ResetTwoFactor(r.Context(), u.ID); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	s.audit(r, "2fa.reset", "user:"+u.Username, "two-factor sign-in reset by an administrator")
+	s.dropConnects(u.ID)
+	s.audit(r, "2fa.reset", "user:"+u.Username, "two-factor sign-in reset by an administrator; waiting work of the user was cancelled")
 	s.redirect(w, r, "/users/"+strconv.FormatInt(u.ID, 10), "Two-factor sign-in reset. The user sets it up again at the next sign-in.")
 }
 
@@ -341,16 +348,25 @@ func (s *Server) handleAPITokenCreate(w http.ResponseWriter, r *http.Request) {
 	// Running scripts as the signed-in user is chosen here once; a token
 	// without it needs a new token (scriptasuser.go).
 	opt := store.APITokenOptions{RunAsUser: r.FormValue("run_as_user") == "1"}
+	limit, err := s.tokenAddresses(r, r.FormValue("addresses"))
+	if err != nil {
+		s.showAccount(w, r, http.StatusBadRequest, &accountData{}, s.errText(r, err))
+		return
+	}
+	opt.SourceAddress = limit
 	secret, t, err := s.store.CreateAPITokenWith(r.Context(), u, r.FormValue("name"), r.FormValue("role"), days, opt)
 	if err != nil {
 		s.showAccount(w, r, http.StatusBadRequest, &accountData{}, err.Error())
 		return
 	}
+	more := ""
 	if t.RunAsUser {
-		s.audit(r, "token.create", "user:"+strconv.FormatInt(u.ID, 10), "created API token %q (role %s, %d days, may run scripts as the signed-in user)", t.Name, t.Role, days)
-	} else {
-		s.audit(r, "token.create", "user:"+strconv.FormatInt(u.ID, 10), "created API token %q (role %s, %d days)", t.Name, t.Role, days)
+		more += ", may run scripts as the signed-in user"
 	}
+	if t.SourceAddress != "" {
+		more += ", only from " + t.SourceAddress
+	}
+	s.audit(r, "token.create", "user:"+strconv.FormatInt(u.ID, 10), "created API token %q (role %s, %d days%s)", t.Name, t.Role, days, more)
 	w.Header().Set("Cache-Control", "no-store")
 	s.showAccount(w, r, http.StatusOK, &accountData{NewToken: secret}, "")
 }
@@ -381,6 +397,9 @@ func (s *Server) handleAPITokenDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.DeleteAPIToken(r.Context(), u.ID, id); err != nil {
+		if s.dbFailed(w, r, err) {
+			return
+		}
 		s.redirect(w, r, "/account", "Unknown action.")
 		return
 	}

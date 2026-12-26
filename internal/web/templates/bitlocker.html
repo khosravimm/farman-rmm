@@ -24,17 +24,17 @@
     <thead><tr><th>{{.T "Drive"}}</th><th>{{.T "Key ID"}}</th><th class="hide-sm">{{.T "Last seen"}}</th><th>{{.T "Recovery key"}}</th></tr></thead>
     <tbody>{{range .Data.Keys}}<tr>
       <td><b>{{.Volume}}</b></td>
-      <td class="small mono">{{.ProtectorID}}</td>
+      <td class="small mono">{{.ProtectorID}}{{with .ReplacedAt}}<br><span class="muted">{{$.T "replaced %s; kept in case it is still the right one" ($.Time .)}}</span>{{end}}</td>
       <td class="hide-sm small">{{$.Time .LastSeen}}</td>
-      <td>{{with index $.Data.Revealed .ProtectorID}}<code class="mono recovery-key">{{.}}</code>
+      <td>{{with index $.Data.Revealed .ID}}<code class="mono recovery-key">{{.}}</code>
         {{else}}{{if $.User.IsAdmin}}<form method="post" action="/devices/{{$d.ID}}/bitlocker/reveal" class="row">
-          <input type="hidden" name="protector" value="{{.ProtectorID}}">
+          <input type="hidden" name="key" value="{{.ID}}">
           {{template "confirmfield" $}}
           <button class="secondary sm">{{$.T "Show"}}</button>
         </form>{{else}}<span class="small muted">{{$.T "administrators only"}}</span>{{end}}{{end}}</td>
     </tr>{{end}}</tbody>
   </table></div>
-  <p class="small muted mt">{{.T "Showing a key needs your password (accounts of a directory: a code from the authenticator app) and is recorded in the audit log. Keys are stored encrypted on the server; old keys stay until the device is removed."}}</p>
+  <p class="small muted mt">{{.T "Showing a key needs your password (accounts of a directory: a code from the authenticator app) and is recorded in the audit log. Keys are stored encrypted on the server; old keys are kept, also after the device is removed."}}</p>
   {{else}}
   <p class="muted">{{.T "No recovery keys stored yet. They are read once a day from devices with BitLocker, or now with the button above."}}</p>
   {{end}}

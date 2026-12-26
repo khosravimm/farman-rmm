@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/max-zit/rmmzit/internal/proto"
 	"github.com/max-zit/rmmzit/internal/store"
@@ -55,8 +57,36 @@ func (s *Server) noteApproval(ctx context.Context, d *store.Device, t *store.Dev
 		return
 	}
 	s.mailAdmins(ctx, "RMMZit: a request waits for your approval",
-		fmt.Sprintf("%s asks on %s:\n\n%s\n\nIt waits for an administrator in RMMZit → Approvals, for up to 24 hours.\n", t.CreatedBy, d.Hostname, taskText("en", t.Title, t.TitleArgs)))
+		fmt.Sprintf("%s asks on %s:\n\n%s\n\nIt waits for an administrator in RMMZit → Approvals, for up to 24 hours.\n", showControls(t.CreatedBy), approvalDevice(d), showControls(taskText("en", t.Title, t.TitleArgs))))
 }
+
+// approvalDevice names a device by what it is, not only by what it is
+// called in the console.
+func approvalDevice(d *store.Device) string {
+	n := showControls(d.Hostname)
+	if d.RealHostname != "" && d.RealHostname != d.Hostname {
+		n += " (computer name " + showControls(d.RealHostname) + ")"
+	}
+	if isDC(d) {
+		n += ", a domain controller"
+	}
+	return n
+}
+
+// showControls makes characters visible that would hide or reorder the text
+// next to them on the page (control and format characters, separators other
+// than the space); tabs and line ends stay.
+func showControls(s string) string {
+	return controlRE.ReplaceAllStringFunc(strings.ReplaceAll(s, "\r\n", "\n"), func(c string) string {
+		if c == "\n" || c == "\t" {
+			return c
+		}
+		r, _ := utf8.DecodeRuneInString(c)
+		return fmt.Sprintf("⟨U+%04X⟩", r)
+	})
+}
+
+var controlRE = regexp.MustCompile(`[\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}\x{00A0}\x{2000}-\x{200A}\x{202F}\x{205F}\x{3000}\x{115F}\x{1160}\x{3164}\x{FFA0}]`)
 
 type approvalRow struct {
 	T      store.DeviceTask
@@ -64,6 +94,7 @@ type approvalRow struct {
 	Script string
 	Shell  string
 	As     string
+	Limit  int // seconds a script may run
 }
 
 func (s *Server) approvalRows(ctx context.Context) ([]approvalRow, error) {
@@ -81,7 +112,7 @@ func (s *Server) approvalRows(ctx context.Context) ([]approvalRow, error) {
 		if t.Kind == "script" {
 			var a scriptTask
 			if json.Unmarshal(t.Args, &a) == nil {
-				row.Script, row.Shell = a.Script, a.Shell
+				row.Script, row.Shell, row.Limit = a.Script, a.Shell, a.Timeout
 				if a.RunAs == proto.RunAsUser {
 					row.As = runAsWho(a.User)
 				}
@@ -96,24 +127,55 @@ func (s *Server) handleApprovals(w http.ResponseWriter, r *http.Request) {
 	s.showApprovals(w, r, http.StatusOK, "")
 }
 
+type approvalsData struct {
+	Rows     []approvalRow
+	Passages []passageRow // that wait
+}
+
+func (s *Server) waitingPassages(ctx context.Context) ([]passageRow, error) {
+	list, err := s.store.Passages(ctx, 0, lanListed)
+	var out []passageRow
+	for _, p := range list {
+		if p.Status != store.StatusPending || !p.ExpiresAt.After(s.now()) {
+			continue
+		}
+		d, err := s.store.Device(ctx, p.DeviceID)
+		if err != nil {
+			continue
+		}
+		out = append(out, passageRow{LanPassage: p, Target: lanTarget(&p), D: d})
+	}
+	return out, err
+}
+
 func (s *Server) showApprovals(w http.ResponseWriter, r *http.Request, status int, errMsg string) {
 	rows, err := s.approvalRows(r.Context())
+	var waiting []passageRow
+	if err == nil {
+		waiting, err = s.waitingPassages(r.Context())
+	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, status, "approvals", &Page{Title: "Approvals", Nav: "approvals", Data: rows, Error: errMsg})
+	s.render(w, r, status, "approvals", &Page{Title: "Approvals", Nav: "approvals", Data: &approvalsData{Rows: rows, Passages: waiting}, Error: errMsg})
 }
 
 func (s *Server) handleApproval(w http.ResponseWriter, r *http.Request) {
 	u := userFrom(r)
 	id, ok := pathID(r, "tid")
 	t, err := s.store.Task(r.Context(), id)
+	if ok && s.dbFailed(w, r, err) {
+		return
+	}
 	if !ok || err != nil || t.Status != store.StatusPending {
 		s.redirect(w, r, "/approvals", "This request does not wait any more.")
 		return
 	}
 	d, err := s.store.Device(r.Context(), t.DeviceID)
+	if s.dbFailed(w, r, err) {
+		return
+	}
 	if err != nil {
 		s.redirect(w, r, "/approvals", "This request does not wait any more.")
 		return
@@ -127,6 +189,9 @@ func (s *Server) handleApproval(w http.ResponseWriter, r *http.Request) {
 		}
 		if done {
 			s.audit(r, "approval.refuse", deviceTarget(d), "refused %s on %q (task #%d, asked by %s)", title, d.Hostname, t.ID, t.CreatedBy)
+		} else {
+			s.redirect(w, r, "/approvals", "This request does not wait any more.")
+			return
 		}
 		s.redirect(w, r, "/approvals", "The request was refused.")
 		return

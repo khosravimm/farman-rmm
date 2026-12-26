@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,17 +25,23 @@ func (s *Server) sitesFor(ctx context.Context, u *store.User) ([]store.Site, err
 }
 
 // targetSite returns the site of a form value when the user may see its
-// customer, or nil.
-func (s *Server) targetSite(ctx context.Context, u *store.User, v string) *store.Site {
+// customer (nil: none; an error only when the server cannot tell).
+func (s *Server) targetSite(ctx context.Context, u *store.User, v string) (*store.Site, error) {
 	id, err := strconv.ParseInt(v, 10, 64)
 	if err != nil || id <= 0 {
-		return nil
+		return nil, nil
 	}
 	x, err := s.store.Site(ctx, id)
-	if err != nil || !u.SeesCustomer(x.CustomerID) {
-		return nil
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
 	}
-	return x
+	if err != nil {
+		return nil, err
+	}
+	if !u.SeesCustomer(x.CustomerID) {
+		return nil, nil
+	}
+	return x, nil
 }
 
 func (s *Server) handleDeviceRename(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +82,10 @@ func (s *Server) handleDeviceMove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	to := "/devices/" + strconv.FormatInt(d.ID, 10)
-	x := s.targetSite(r.Context(), u, r.FormValue("site"))
+	x, err := s.targetSite(r.Context(), u, r.FormValue("site"))
+	if s.dbFailed(w, r, err) {
+		return
+	}
 	if x == nil {
 		s.redirect(w, r, to, "Choose a site.")
 		return
@@ -119,6 +129,13 @@ func (s *Server) removeDevice(r *http.Request, d *store.Device) (removing bool, 
 	} else if cur.Isolated && s.hub.get(d.ID) != nil {
 		return false, errDeviceIsolated
 	}
+	if list, err := s.store.Passages(r.Context(), d.ID, 20); err == nil {
+		for i := range list {
+			if list[i].Active() {
+				_ = s.endPassage(r.Context(), &list[i], s.issuer(r), clientIP(r), store.PassageEnded, "the device was removed")
+			}
+		}
+	}
 	// An online agent uninstalls itself first (and gives Windows Update its
 	// own settings back); an offline one is removed by hand.
 	removing = s.call(r.Context(), d.ID, s.issuer(r), proto.KindAgentRemove, nil, nil, 15*time.Second) == nil
@@ -128,13 +145,17 @@ func (s *Server) removeDevice(r *http.Request, d *store.Device) (removing bool, 
 		// the seconds since the check above.
 		del = s.store.DeleteDeviceAnyway
 	}
-	if err := del(r.Context(), d.ID); err != nil {
+	kept, err := del(r.Context(), d.ID, s.issuer(r))
+	if err != nil {
 		return removing, err
 	}
 	s.disconnect(d.ID)
 	what := "its agent can no longer connect"
 	if removing {
 		what = "its agent is uninstalling itself"
+	}
+	if kept > 0 {
+		what += fmt.Sprintf("; its %d BitLocker recovery keys were kept (Settings → Keys of removed devices)", kept)
 	}
 	s.audit(r, "device.delete", "device:"+strconv.FormatInt(d.ID, 10), "removed device %q from site %q of %q; %s", d.Hostname, d.Site, d.Customer, what)
 	return removing, nil

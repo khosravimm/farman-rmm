@@ -131,7 +131,9 @@ type Server struct {
 	// HelperAvailable overrides the check for the root helper (tests).
 	HelperAvailable func() bool
 	upd             updateState
+	lans            lanHub // open connections of network passages
 	sso             ssoCache
+	ssoHosts        ssoHostList
 	setupToken      string
 }
 
@@ -407,6 +409,14 @@ func (s *Server) Handler() http.Handler {
 	admin("POST /connect", s.handleConnectAnswer)
 	admin("GET /settings/connections", s.handleConnections)
 	admin("POST /settings/connections/{cid}/end", s.handleConnectionEnd)
+	admin("POST /settings/connections/{cid}/address", s.handleConnectionAddress)
+	admin("GET /settings/removed-keys", s.handleRemovedKeys)
+	admin("POST /settings/removed-keys/{kid}", s.handleRemovedKey)
+	admin("GET /settings/passages", s.handleLanSettings)
+	admin("POST /settings/passages", s.handleLanSave)
+	admin("POST /sites/{id}/passages", s.handleSiteLan)
+	admin("POST /passages/{lid}/answer", s.handlePassageAnswer)
+	app("POST /passages/{lid}/end", s.handlePassageEnd)
 	app("GET /{$}", s.handleOverview)
 	app("GET /customers", s.handleCustomers)
 	app("POST /customers", s.handleCustomerCreate)
@@ -755,6 +765,16 @@ func clientIP(r *http.Request) string {
 func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) {
 	s.log.Error("request failed", "path", r.URL.Path, "err", err)
 	http.Error(w, "internal error", http.StatusInternalServerError)
+}
+
+// dbFailed answers with the error page when err is a problem of the server
+// (the database), not a row that does not exist; it reports whether it did.
+func (s *Server) dbFailed(w http.ResponseWriter, r *http.Request, err error) bool {
+	if err == nil || errors.Is(err, store.ErrNotFound) {
+		return false
+	}
+	s.serverError(w, r, err)
+	return true
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {

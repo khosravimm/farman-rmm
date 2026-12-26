@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -59,6 +60,10 @@ type deviceData struct {
 	Sites   []store.Site // to move the device into
 	// IsoError: the agent reports the isolation as not in force.
 	IsoError string
+	// Passages through this device that wait or are open.
+	Passages []store.LanPassage
+	// KeptKeys is how many BitLocker recovery keys a removal would keep.
+	KeptKeys int
 }
 
 func (s *Server) handleDevice(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +73,13 @@ func (s *Server) handleDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	dd := &deviceData{D: d, Inv: d.Inventory, Online: d.Online(s.now(), onlineWindow) && s.Connected(d.ID), Now: s.now(), Package: s.packages()}
 	dd.IsoError = s.isoErrs.get(d.ID)
+	if list, err := s.store.Passages(r.Context(), d.ID, 10); err == nil {
+		dd.Passages = slices.DeleteFunc(list, func(p store.LanPassage) bool { return !p.Active() })
+	}
 	if userFrom(r).CanWrite() {
+		if keys, err := s.store.RecoveryKeys(r.Context(), d.ID); err == nil {
+			dd.KeptKeys = len(keys)
+		}
 		dd.Sites, _ = s.sitesFor(r.Context(), userFrom(r))
 	}
 	dd.Forecast = s.deviceForecasts(d.ID)

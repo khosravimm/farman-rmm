@@ -244,9 +244,13 @@ type connectData struct {
 	Actions   bool
 	RunAsUser bool
 	ManageAD  bool
+	Lan       bool // may open network passages
+	LanOn     bool // the console allows them at all
 	AsUserOn  bool // the console allows scripts as the signed-in user at all
-	OwnSSO    bool // the account signed in through this FullZit
-	Days      int
+	OwnSSO    bool // the account signed in through this FullZit, which is not known
+	// OwnRenewal: ... which is known; it may be renewed, but not get more.
+	OwnRenewal bool
+	Days       int
 }
 
 // connectBounce answers the first request, which comes from FullZit's site:
@@ -299,7 +303,7 @@ func (s *Server) handleConnectPage(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		s.audit(r, "connect.show", "connect:"+d.Host, "FullZit at %s asks for a connection (%s)", req.Origin, connectAccess(req.Actions, false, false))
+		s.audit(r, "connect.show", "connect:"+d.Host, "FullZit at %s asks for a connection (%s)", req.Origin, connectAccess(req.Actions, false, false, false))
 		s.showConnect(w, r, http.StatusOK, d, "")
 	})).ServeHTTP(w, r)
 }
@@ -336,7 +340,11 @@ func (s *Server) connectDataFor(r *http.Request, req connectRequest) (*connectDa
 		return nil, err
 	}
 	d.Known = known
-	d.OwnSSO = known == nil && u.Source == "sso" && !u.TOTPEnabled && s.ssoIs(r.Context(), req.Origin)
+	if x, err := s.lanSettings(r.Context()); err == nil {
+		d.LanOn = x.Enabled
+	}
+	own := u.Source == "sso" && s.ssoIs(r.Context(), req.Origin)
+	d.OwnSSO, d.OwnRenewal = own && known == nil, own && known != nil
 	return d, nil
 }
 
@@ -361,7 +369,7 @@ func (s *Server) showConnect(w http.ResponseWriter, r *http.Request, status int,
 }
 
 // connectAccess says what a connection may do, for the audit log.
-func connectAccess(actions, asUser, ad bool) string {
+func connectAccess(actions, asUser, ad, lan bool) string {
 	t := "read"
 	if actions {
 		t += ", carry out actions"
@@ -372,6 +380,9 @@ func connectAccess(actions, asUser, ad bool) string {
 	if ad {
 		t += ", manage domain accounts"
 	}
+	if lan {
+		t += ", reach devices in networks (passages)"
+	}
 	return t
 }
 
@@ -379,6 +390,7 @@ var (
 	errConnectLink  = uiErr("The link is not a valid FullZit connection request.")
 	errConnectGone  = uiErr("This page is too old or was already used. Start again in FullZit.")
 	errConnectTyped = uiErr("This is not the address the request came from. Check it: if you did not start this in your own FullZit, cancel.")
+	errConnectMore  = uiErr("You signed in through the FullZit that asks, so your sign-in cannot give it more rights than it has. Sign in with a local administrator account for that.")
 	errConnectSSO   = uiErr("You signed in through the FullZit that asks, so your sign-in cannot confirm a new connection to it. Sign in with a local administrator account.")
 	errConnectFresh = uiErr("Sign out and sign in again to confirm it is you, then repeat this within 5 minutes.")
 )
@@ -415,6 +427,7 @@ func (s *Server) handleConnectAnswer(w http.ResponseWriter, r *http.Request) {
 	d.Actions = req.Actions && r.FormValue("actions") == "1"
 	d.RunAsUser = d.Actions && r.FormValue("run_as_user") == "1"
 	d.ManageAD = d.Actions && r.FormValue("manage_ad") == "1"
+	d.Lan = d.Actions && r.FormValue("lan") == "1"
 	sure := d.Known != nil || typedOrigin(d.Address) == req.Origin
 
 	if r.FormValue("answer") != "allow" {
@@ -435,6 +448,10 @@ func (s *Server) handleConnectAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	if d.OwnSSO {
 		fail(errConnectSSO)
+		return
+	}
+	if k := d.Known; d.OwnRenewal && (d.Actions && !k.Actions || d.RunAsUser && !k.RunAsUser || d.ManageAD && !k.ManageAD || d.Lan && !k.LanPassage) {
+		fail(errConnectMore)
 		return
 	}
 	wrong := errWrongCode
@@ -462,10 +479,22 @@ func (s *Server) handleConnectAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	s.connects.codes[sha256.Sum256([]byte(code))] = &connectCode{req: req, by: u.Username, until: now.Add(connectCodeFor),
 		grant: store.ConnectionGrant{Origin: req.Origin, Name: req.Name, TokenName: clipText("FullZit "+d.Host, 100), Approver: u.ID,
-			Actions: d.Actions, RunAsUser: d.RunAsUser, ManageAD: d.ManageAD}}
+			Actions: d.Actions, RunAsUser: d.RunAsUser, ManageAD: d.ManageAD, LanPassage: d.Lan}}
 	s.connects.mu.Unlock()
-	s.audit(r, "connect.allow", "connect:"+d.Host, "allowed FullZit at %s: %s", req.Origin, connectAccess(d.Actions, d.RunAsUser, d.ManageAD))
+	s.audit(r, "connect.allow", "connect:"+d.Host, "allowed FullZit at %s: %s", req.Origin, connectAccess(d.Actions, d.RunAsUser, d.ManageAD, d.Lan))
 	s.connectBack(w, r, req, url.Values{"code": {code}, "state": {req.State}})
+}
+
+// dropConnects ends the allowed connections of a user that were not made
+// yet (the account was reset or disabled).
+func (s *Server) dropConnects(userID int64) {
+	s.connects.mu.Lock()
+	defer s.connects.mu.Unlock()
+	for k, x := range s.connects.codes {
+		if x.grant.Approver == userID {
+			delete(s.connects.codes, k)
+		}
+	}
 }
 
 // connectBack sends the browser to the checked callback of FullZit.
@@ -561,9 +590,20 @@ func (s *Server) apiConnectToken(w http.ResponseWriter, r *http.Request) {
 	}
 	g := x.grant
 	g.Address = s.connectAddress(r)
+	// A renewal keeps the addresses an administrator entered, as long as
+	// FullZit still comes from one of them.
+	if old, err := s.store.ConnectionByOrigin(r.Context(), g.Origin); err == nil && old.AddressSet && tokenFromHere(r, old.Address) {
+		g.Address, g.AddressSet = old.Address, true
+	}
 	// The lock keeps a second use of the code from missing the connection.
 	s.connects.mu.Lock()
 	defer s.connects.mu.Unlock()
+	if s.connects.codes[sha256.Sum256([]byte(q.Code))] != x {
+		// Withdrawn meanwhile (dropConnects).
+		s.auditAs(r, "system", "connect.refuse", target, "exchange refused for %s", ip)
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the code is not valid"})
+		return
+	}
 	c, read, action, known, err := s.store.Connect(r.Context(), g)
 	if errors.Is(err, store.ErrNotAllowed) {
 		s.auditAs(r, "system", "connect.refuse", target, "exchange refused: %s is no longer an active administrator", x.by)
@@ -594,10 +634,10 @@ func (s *Server) apiConnectToken(w http.ResponseWriter, r *http.Request) {
 	if known {
 		what = "renewed"
 	}
-	s.auditAs(r, x.by, "connect.exchange", target, "FullZit at %s %s: %s; %s; valid until %s", c.Origin, what, connectAccess(c.Actions, c.RunAsUser, c.ManageAD), from, c.ExpiresAt.UTC().Format("2006-01-02"))
+	s.auditAs(r, x.by, "connect.exchange", target, "FullZit at %s %s: %s; %s; valid until %s", c.Origin, what, connectAccess(c.Actions, c.RunAsUser, c.ManageAD, c.LanPassage), from, c.ExpiresAt.UTC().Format("2006-01-02"))
 	if !known {
 		go s.mailAdmins(context.WithoutCancel(r.Context()), "RMMZit: a new FullZit was connected", // #nosec G118 -- outlives the request; own timeout
-			fmt.Sprintf("The administrator %s connected a FullZit that was not known before:\n\n%s\n\nIt may: %s.\nIf you do not know it, end the connection in Settings → FullZit connections.\n", x.by, c.Origin, connectAccess(c.Actions, c.RunAsUser, c.ManageAD)))
+			fmt.Sprintf("The administrator %s connected a FullZit that was not known before:\n\n%s\n\nIt may: %s.\nIf you do not know it, end the connection in Settings → FullZit connections.\n", x.by, c.Origin, connectAccess(c.Actions, c.RunAsUser, c.ManageAD, c.LanPassage)))
 	}
 	out := map[string]any{"product": "rmmzit", "instance_id": id, "read_token": read, "action_token": nil, "expires_at": c.ExpiresAt, "service": nil}
 	if action != "" {
@@ -633,15 +673,6 @@ func sourceOf(a netip.Addr) string {
 	return p.String()
 }
 
-// tokenFromHere reports whether a token may be used from the caller.
-func tokenFromHere(r *http.Request, limit string) bool {
-	if limit == "" {
-		return true
-	}
-	a, ok := netacl.AddrOf(r.RemoteAddr)
-	return ok && sourceOf(a) == limit
-}
-
 // apiConnectEnd ends a connection with its read token.
 func (s *Server) apiConnectEnd(r *http.Request, _ *store.User) (int, any, error) {
 	t := apiTokenFrom(r.Context())
@@ -668,6 +699,9 @@ var connectCalls = map[string]bool{
 	"GET /api/v1/script-runs/{id}":       true,
 	"GET /api/v1/jobs/{id}":              true,
 	"GET /api/v1/software":               true,
+	"POST /api/v1/devices/{id}/passages": true, // passages: only with their right (apiLanToken)
+	"GET /api/v1/passages/{id}":          true,
+	"DELETE /api/v1/passages/{id}":       true,
 	"GET /api/v1/devices/{id}/ad/users":  true, // only with the right to manage domain accounts (apiADUsers)
 }
 

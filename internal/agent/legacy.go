@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // Agents of version 0.12 and earlier ran under an older name. An agent
@@ -24,7 +25,7 @@ func legacyDir() string {
 	return "/var/lib/controlzit-agent"
 }
 
-func exists(p string) bool { _, err := os.Stat(p); return err == nil }
+func exists(p string) bool { _, err := os.Stat(p); return err == nil } // #nosec G703 -- the agent's own fixed folders
 
 // currentDir is the directory that holds the enrollment: dir, or the old
 // one when only that one has it.
@@ -58,6 +59,7 @@ func AdoptLegacyDir() string {
 var (
 	legacyTrustedFn = legacyTrusted
 	moveAsideFn     = moveAside
+	cleanLegacyFn   = cleanLegacy
 )
 
 // legacyTrusted reports whether the old folder and the enrollment in it
@@ -87,11 +89,20 @@ func adoptLegacy(dir, old string) string {
 		if !legacyTrustedFn(old) {
 			return dir
 		}
+		// What others could put into an open folder does not come along.
+		// Until that is done it is used where it is (EnsureDir guards it).
+		if cleanLegacyFn(old) != nil {
+			return old
+		}
 		// Right after an upgrade the installer still writes its log into
 		// the old folder (Windows), so it cannot be moved: copy it, and take
 		// the enrollment out of the old folder; the next start removes what
 		// is left of it.
 		if os.Rename(old, dir) != nil {
+			// Made new and closed; one that somebody made meanwhile is not used.
+			if createProtectedDir(dir) != nil {
+				return old
+			}
 			if err := copyDir(old, dir); err != nil {
 				_ = os.RemoveAll(dir)
 				return old // used where it is; the next start tries again
@@ -127,7 +138,7 @@ func copyDir(src, dst string) error {
 		if d.IsDir() {
 			return os.MkdirAll(target, 0o700)
 		}
-		if !d.Type().IsRegular() {
+		if !d.Type().IsRegular() || strings.HasPrefix(rel, "folder-") { // the marks: the copy is looked through itself
 			return nil
 		}
 		b, err := os.ReadFile(p) // #nosec G304 G122 -- the agent's own folder, writable only by SYSTEM and administrators

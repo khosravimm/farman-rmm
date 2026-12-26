@@ -31,14 +31,14 @@
   <p><button type="button" class="secondary" data-copy="#msi-cmd">{{template "icon" "copy"}}{{.T "Copy"}}</button></p>
   <h3>{{.T "Many Windows computers: Group Policy"}}</h3>
   <p class="small muted">{{.T "Put the MSI on a share that the computer accounts (Domain Computers) may read, then add this script as a computer startup script: Computer Configuration → Policies → Windows Settings → Scripts → Startup → PowerShell Scripts. It installs the agent once; computers that have it skip it. Give the enrollment code enough uses for all computers."}}</p>
-  <label class="small">{{.T "Path of the MSI on the share"}}<input id="gpo-msi" value="\server\share\rmmzit-agent-x64.msi" spellcheck="false" class="mono" data-fill="#gpo-script" data-token="@MSI@"></label>
+  <label class="small">{{.T "Path of the MSI on the share"}}<input id="gpo-msi" value="\\server\share\rmmzit-agent-x64.msi" spellcheck="false" class="mono" data-fill="#gpo-script" data-token="@MSI@"></label>
   <pre id="gpo-script" data-template="# RMMZit agent: computer startup script (Group Policy)
 $msi  = '@MSI@'
 $code = '{{$code}}'
 if (Get-Service -Name RMMZitAgent -ErrorAction SilentlyContinue) { exit 0 }
 $log = Join-Path $env:windir 'Temp\rmmzit-agent-install.log'
 Start-Process -FilePath msiexec.exe -Wait -ArgumentList @('/i', &quot;`&quot;$msi`&quot;&quot;, '/qn', &quot;ENROLLCODE=$code&quot;, '/l*v', &quot;`&quot;$log`&quot;&quot;)"># RMMZit agent: computer startup script (Group Policy)
-$msi  = '\server\share\rmmzit-agent-x64.msi'
+$msi  = '\\server\share\rmmzit-agent-x64.msi'
 $code = '{{$code}}'
 if (Get-Service -Name RMMZitAgent -ErrorAction SilentlyContinue) { exit 0 }
 $log = Join-Path $env:windir 'Temp\rmmzit-agent-install.log'
@@ -89,6 +89,17 @@ sudo ./rmmzit-agent-linux-amd64 install --code "{{$code}}"</pre>
   </form>
   {{end}}
 </section>
+{{if and .User.IsAdmin (or .Data.LanOn .Data.LanUntil)}}
+<section class="panel" id="passages">
+  <h2>{{template "icon" "network"}}{{.T "Network passages"}}</h2>
+  <p class="small muted">{{.T "While this is on, FullZit may reach the router of this site's network through one of its computers; other devices there only after your approval. It switches itself off."}}</p>
+  {{with .Data.LanUntil}}<form method="post" action="/sites/{{$.Data.Site.ID}}/passages" class="row"><span><span class="badge warn">{{$.T "On"}}</span> {{$.T "until %s" ($.Time .)}}</span><input type="hidden" name="hours" value="0"><button class="danger sm">{{$.T "Switch off now"}}</button></form>
+  {{else}}<form method="post" action="/sites/{{.Data.Site.ID}}/passages" class="row">
+    <label class="inline">{{.T "Switch on for"}}<select name="hours">{{range hourChoices}}<option value="{{.}}">{{$.T "%d hours" .}}</option>{{end}}</select></label>
+    {{template "confirmfield" .}}<button class="secondary">{{.T "Switch on"}}</button>
+  </form>{{end}}
+</section>
+{{end}}
 {{if .User.CanWrite}}
 <section class="panel">
   <h2>{{.T "Site details"}}</h2>

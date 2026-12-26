@@ -100,6 +100,20 @@ func (s *Store) EnrollDevice(ctx context.Context, token string, pub []byte, host
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
+	// The answer to an earlier try got lost: the same agent (the handshake
+	// proved its key) asks again with the code it was enrolled with. It gets
+	// its device; nothing is counted twice.
+	var known int64
+	err = tx.QueryRow(ctx, `SELECT d.id FROM devices d JOIN enrollment_tokens t ON t.id=d.token_id
+		WHERE d.key_id=$1 AND d.public_key=$2 AND t.token_hash=$3 AND t.revoked_at IS NULL AND t.expires_at > $4`,
+		proto.KeyID(pub), pub, auth.HashToken("enroll", token), s.now()).Scan(&known)
+	if err == nil {
+		_ = tx.Rollback(ctx) // gives its connection back before the next is taken
+		return s.Device(ctx, known)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
 	var siteID, tokenID int64
 	err = tx.QueryRow(ctx, `UPDATE enrollment_tokens SET uses=uses+1
 		WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at > $2 AND uses < max_uses RETURNING site_id, id`,
@@ -432,16 +446,12 @@ func (s *Store) SameHostname(ctx context.Context, u *User) (map[int64]int, error
 
 // DeleteDevice removes a device; its agent can no longer connect. A
 // locked device stays (ErrDeviceLocked).
-func (s *Store) DeleteDevice(ctx context.Context, id int64) error {
-	defer s.scopesChanged()
-	tag, err := s.db.Exec(ctx, `DELETE FROM devices WHERE id=$1 AND locked_at IS NULL`, id)
-	if err == nil && tag.RowsAffected() == 0 {
-		return s.lockedOrMissing(ctx, id)
+func (s *Store) DeleteDevice(ctx context.Context, id int64, by string) (keptKeys int, err error) {
+	n, err := s.deleteDevice(ctx, id, by, false)
+	if errors.Is(err, ErrNotFound) {
+		return 0, s.lockedOrMissing(ctx, id)
 	}
-	if err == nil {
-		_, err = s.db.Exec(ctx, `DELETE FROM policy_assignments WHERE target_type='device' AND target_id=$1`, id)
-	}
-	return err
+	return n, err
 }
 
 // IsWindows reports whether the device runs Windows (unknown counts as
@@ -453,11 +463,10 @@ func (d *Device) IsWindows() bool {
 // DeleteDeviceAnyway deletes a device even if it was locked meanwhile:
 // its agent has already uninstalled itself (removeDevice checked the lock
 // before asking it).
-func (s *Store) DeleteDeviceAnyway(ctx context.Context, id int64) error {
-	defer s.scopesChanged()
-	if _, err := s.db.Exec(ctx, `DELETE FROM devices WHERE id=$1`, id); err != nil {
-		return err
+func (s *Store) DeleteDeviceAnyway(ctx context.Context, id int64, by string) (keptKeys int, err error) {
+	n, err := s.deleteDevice(ctx, id, by, true)
+	if errors.Is(err, ErrNotFound) {
+		return 0, nil // gone already
 	}
-	_, err := s.db.Exec(ctx, `DELETE FROM policy_assignments WHERE target_type='device' AND target_id=$1`, id)
-	return err
+	return n, err
 }

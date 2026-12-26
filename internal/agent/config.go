@@ -80,13 +80,16 @@ func EnsureDir(dir string) error {
 	return ProtectDir(dir)
 }
 
+// DirNotes returns and forgets what EnsureDir found in the folder.
+func DirNotes() []string { return takeDirNotes() }
+
 // ProtectDir restricts the data directory; tests replace it, because the
 // test user would lock itself out.
 var ProtectDir = protectDir
 
 // TrustDir moves an untrusted existing data directory aside (tests may
 // replace it).
-var TrustDir = trustDir
+var TrustDir = trustDataDir
 
 // LoadConfig reads agent.json; ErrNotEnrolled when it does not exist.
 func LoadConfig(dir string) (*Config, error) {
