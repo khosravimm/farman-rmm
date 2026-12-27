@@ -232,7 +232,7 @@ func (s *Server) updateSource(ctx context.Context) string {
 }
 
 // updateInterval is how often the console looks for a new version.
-const updateInterval = 6 * time.Hour
+const updateInterval = 2 * time.Hour
 
 // settingUpdateCheck keeps the last release check across restarts, so a
 // restart does not fetch the release source again (nothing is sent with a
@@ -320,7 +320,7 @@ func (s *Server) startUpdateCheck(ctx context.Context) time.Duration {
 	return updateInterval
 }
 
-// RunUpdates checks for new versions every six hours (counted from the last
+// RunUpdates checks for new versions every two hours (counted from the last
 // check, also across restarts) and installs them in the chosen hour when
 // automatic updates are on.
 func (s *Server) RunUpdates(ctx context.Context) {

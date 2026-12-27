@@ -44,9 +44,9 @@ func releaseSource(t *testing.T, version string) (string, *atomic.Int32) {
 	return srv.URL, &reads
 }
 
-// A restart within six hours of the last check does not read the release
+// A restart within two hours of the last check does not read the release
 // source again; it keeps the checked version (notice, automatic install)
-// and waits for the rest of the six hours. After six hours, with another
+// and waits for the rest of the two hours. After two hours, with another
 // source, or with a stored manifest that no longer verifies, it reads it.
 func TestUpdateCheckAcrossRestarts(t *testing.T) {
 	e := newEnv(t)
@@ -64,16 +64,16 @@ func TestUpdateCheckAcrossRestarts(t *testing.T) {
 	}
 
 	// First start: nothing stored, so it checks.
-	if w := e.srv.StartUpdateCheckForTest(ctx); w != 6*time.Hour || reads.Load() != 1 || e.srv.LatestForTest() != "99.0.0" {
+	if w := e.srv.StartUpdateCheckForTest(ctx); w != 2*time.Hour || reads.Load() != 1 || e.srv.LatestForTest() != "99.0.0" {
 		t.Fatalf("first start: wait %v, reads %d, latest %q", w, reads.Load(), e.srv.LatestForTest())
 	}
 
-	// Restart two hours later: no read, the version is known, the next
-	// check comes four hours later.
-	e.advance(2 * time.Hour)
+	// Restart one hour later: no read, the version is known, the next
+	// check comes one hour later.
+	e.advance(time.Hour)
 	s := restart()
-	if w := s.StartUpdateCheckForTest(ctx); w != 4*time.Hour || reads.Load() != 1 || s.LatestForTest() != "99.0.0" {
-		t.Fatalf("restart after 2 h: wait %v, reads %d, latest %q", w, reads.Load(), s.LatestForTest())
+	if w := s.StartUpdateCheckForTest(ctx); w != time.Hour || reads.Load() != 1 || s.LatestForTest() != "99.0.0" {
+		t.Fatalf("restart after 1 h: wait %v, reads %d, latest %q", w, reads.Load(), s.LatestForTest())
 	}
 	// The notice still shows after that restart.
 	e.srv, e.h = s, s.Handler()
@@ -92,14 +92,14 @@ func TestUpdateCheckAcrossRestarts(t *testing.T) {
 		t.Fatalf("automatic install after a restart: pending %v, reads %d", helper.Pending(s.DataDir), reads.Load())
 	}
 
-	// Six hours after the check: due, it reads.
-	e.advance(4 * time.Hour)
-	if w := restart().StartUpdateCheckForTest(ctx); w != 6*time.Hour || reads.Load() != 2 {
-		t.Fatalf("restart after 6 h: wait %v, reads %d", w, reads.Load())
+	// Two hours after the check: due, it reads.
+	e.advance(time.Hour)
+	if w := restart().StartUpdateCheckForTest(ctx); w != 2*time.Hour || reads.Load() != 2 {
+		t.Fatalf("restart after 2 h: wait %v, reads %d", w, reads.Load())
 	}
 
 	// A manual check counts as the last check too.
-	e.advance(5 * time.Hour)
+	e.advance(time.Hour)
 	admin = e.client("192.168.1.10") // the session expired meanwhile
 	admin.post("/login", "username", "admin", "password", "admin password 123")
 	admin.post("/login/2fa", "code", e.code(sec))
@@ -107,7 +107,7 @@ func TestUpdateCheckAcrossRestarts(t *testing.T) {
 		t.Fatalf("manual check: %d, reads %d", r.code, reads.Load())
 	}
 	e.advance(time.Hour)
-	if w := restart().StartUpdateCheckForTest(ctx); w != 5*time.Hour || reads.Load() != 3 {
+	if w := restart().StartUpdateCheckForTest(ctx); w != time.Hour || reads.Load() != 3 {
 		t.Fatalf("restart after a manual check: wait %v, reads %d", w, reads.Load())
 	}
 
@@ -120,13 +120,13 @@ func TestUpdateCheckAcrossRestarts(t *testing.T) {
 	// Another source (channel change, RMMZIT_UPDATE_SOURCE) checks at once.
 	src2, reads2 := releaseSource(t, "99.0.1")
 	t.Setenv("RMMZIT_UPDATE_SOURCE", src2)
-	if s := restart(); s.StartUpdateCheckForTest(ctx) != 6*time.Hour || reads2.Load() != 1 || s.LatestForTest() != "99.0.1" {
+	if s := restart(); s.StartUpdateCheckForTest(ctx) != 2*time.Hour || reads2.Load() != 1 || s.LatestForTest() != "99.0.1" {
 		t.Fatalf("other source: reads %d, latest %q", reads2.Load(), s.LatestForTest())
 	}
 
 	// A stored manifest whose key is no longer trusted is not used.
 	update.TrustedKeys = []string{base64.StdEncoding.EncodeToString(make([]byte, 32))}
-	if s := restart(); s.StartUpdateCheckForTest(ctx) != 6*time.Hour || reads2.Load() != 2 || s.LatestForTest() != "" {
+	if s := restart(); s.StartUpdateCheckForTest(ctx) != 2*time.Hour || reads2.Load() != 2 || s.LatestForTest() != "" {
 		t.Fatalf("untrusted stored manifest: reads %d, latest %q", reads2.Load(), s.LatestForTest())
 	}
 }
