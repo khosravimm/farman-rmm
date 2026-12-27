@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/farman-upstream-sync.yml'
+      - 'tools/release/resolve-upstream-release.sh'
 permissions:
   contents: read
 concurrency:
@@ -18,23 +19,55 @@ jobs:
     permissions:
       contents: write
       actions: write
+      issues: write
     runs-on: ubuntu-latest
-    outputs:
-      changed: ${{ steps.merge.outputs.changed }}
     steps:
-      - id: merge
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge official stable release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          before=$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)
-          if ! gh api --method POST repos/$GITHUB_REPOSITORY/merge-upstream -f branch=main; then
-            echo "::error::Upstream merge failed (possible conflict requiring manual review)"
-            exit 1
-          fi
-          after=$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)
-          if [ "$before" != "$after" ]; then
-            echo changed=true >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          read -r tag release < <(bash tools/release/resolve-upstream-release.sh)
+          if ! git merge-base --is-ancestor "$release" HEAD; then
+            base=$(git merge-base HEAD "$release")
+            # Workflow changes require the authorized maintainer to review and
+            # merge them. Never put a broad shared credential in hosted CI.
+            if ! git diff --quiet "$base" "$release" -- .github/workflows; then
+              echo "::error::Stable release $tag changes GitHub workflows; authorized maintainer review/merge required"
+              exit 1
+            fi
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git merge --no-edit "$release"
+            git push origin HEAD:main
             gh workflow run farman-build.yml --repo "$GITHUB_REPOSITORY" --ref main
           else
-            echo changed=false >> "$GITHUB_OUTPUT"
+            # Recover a missed/failed build without merging unreleased upstream changes.
+            work=$(mktemp -d)
+            trap 'rm -rf "$work"' EXIT
+            if ! gh release download farman-latest --repo "$GITHUB_REPOSITORY" --pattern manifest.json --dir "$work"; then
+              gh workflow run farman-build.yml --repo "$GITHUB_REPOSITORY" --ref main
+            elif [ "$(jq -r '.version' "$work/manifest.json")" != "${tag#v}" ]; then
+              gh workflow run farman-build.yml --repo "$GITHUB_REPOSITORY" --ref main
+            else
+              echo "Stable release $tag is already merged and published"
+            fi
+          fi
+      - name: Record sync failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="Farman CI: upstream stable sync blocked"
+          issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json title,number --jq '.[] | select(.title == "Farman CI: upstream stable sync blocked") | .number' | head -n1)
+          body="Failed run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Inspect logs; merge only the verified stable release, with review of workflow changes."
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
           fi

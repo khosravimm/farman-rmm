@@ -12,7 +12,7 @@ permissions:
   contents: write
 concurrency:
   group: farman-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     permissions:
@@ -29,13 +29,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v0.29.1"
-          expected_commit="b503e377e7d750cfee6ef1700b330565afb143f6"
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          git fetch --no-tags https://github.com/Max-Zit/rmmzit.git "refs/tags/$tag"
-          release=$(git rev-parse 'FETCH_HEAD^{commit}')
-          test "$release" = "$expected_commit" || { echo "Released tag $tag resolved to $release, expected $expected_commit"; exit 1; }
-          git merge-base --is-ancestor "$release" HEAD || { echo "Released upstream commit $release ($tag) is not an ancestor of fork HEAD"; exit 1; }
+          read -r tag release < <(bash tools/release/resolve-upstream-release.sh)
+          git merge-base --is-ancestor "$release" HEAD || { echo "::error::Released upstream commit $release ($tag) has not been merged"; exit 1; }
+          test "$(git merge-base HEAD refs/remotes/farman-upstream/main)" = "$release" || { echo "::error::Fork contains upstream commits beyond the stable release; review before packaging"; exit 1; }
           server_ver="${tag#v}"
           ghost_comp_ver=$(tr -d '[:space:]' < providers/ghost/VERSION)
           mcp_ver=$(tr -d '[:space:]' < farman-mcp/VERSION)
@@ -58,6 +54,8 @@ jobs:
         run: go test ./internal/web -run '^TestBrandName$' -count=1
       - name: Build gate
         run: go build ./...
+      - name: Go vet gate
+        run: go vet ./...
       - name: Full upstream test gate
         run: go test ./...
       - name: Farman Python & shell validation
@@ -220,9 +218,42 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$(tr -d '[:space:]' < dist/SOURCE_COMMIT)" = "$GITHUB_SHA"
           tag="farman-$version-rc-${GITHUB_SHA:0:12}"
-          gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Candidate already exists: $tag"
+            exit 0
+          fi
           notes="Integrated Farman $version candidate (branded rmmzit-server + DEB/RPM + MCP + Ghost component + installer). Signing status: $SIGNING_STATUS. Not an upstream MaxZit-signed update. Source: $GITHUB_SHA"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Farman $version integrated candidate ($SIGNING_STATUS)" \
             --notes "$notes" \
             dist/*
+
+      - name: Publish signed rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$SIGNING_STATUS" = signed-farman-key || { echo "::error::No signing key; candidate retained, rolling release unchanged"; exit 1; }
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA" || { echo "::notice::Main moved; newer build will handle publication"; exit 0; }
+          bash tools/release/publish-latest.sh "$(tr -d '[:space:]' < dist/VERSION)" dist
+
+  alert:
+    needs: [build, publish]
+    if: always() && github.repository == 'khosravimm/farman-rmm' && github.ref == 'refs/heads/main' && (needs.build.result == 'failure' || needs.publish.result == 'failure')
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record release failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="Farman CI: build or signed publication failed"
+          issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json title,number --jq '.[] | select(.title == "Farman CI: build or signed publication failed") | .number' | head -n1)
+          body="Failed run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Source: $GITHUB_SHA. Review gates; do not bypass signing."
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
