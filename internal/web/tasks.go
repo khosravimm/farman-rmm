@@ -242,7 +242,7 @@ func (s *Server) policyStill(ctx context.Context, t *store.DeviceTask, id int64)
 	case "power":
 		var u PatchPolicy
 		u, l = pr.updates(id, defaultPatchPolicy())
-		asks = u.restartMode() == RestartDeadline
+		asks = u.restartMode() == RestartDeadline || u.restartMode() == RestartAuto && u.InWindow // (lateRestart)
 	case "patch.install":
 		var u PatchPolicy
 		u, l = pr.updates(id, defaultPatchPolicy())
@@ -811,6 +811,9 @@ func taskPatchInstall(s *Server, ctx context.Context, d *store.Device, t *store.
 		before = rep.Install.Started
 	}
 	a.Tag = patchTag(d, t)
+	if tooOldFor(d, "0.31.0") {
+		a.RebootBefore = nil // older agents refuse what they do not know
+	}
 	if err := s.call(ctx, d.ID, t.CreatedBy, proto.KindPatchInstall, a.PatchInstall, nil, actionTimeout); err != nil {
 		return taskOutcome{}, err
 	}
@@ -873,6 +876,17 @@ func taskAgentUpdate(s *Server, ctx context.Context, d *store.Device, t *store.D
 	// Done when the agent reconnects with the new version.
 	deadline := time.Now().Add(15 * time.Minute)
 	for time.Now().Before(deadline) {
+		// The old agent is back and says why.
+		if u, err := s.store.UpdateTry(ctx, d.ID); err == nil && u != nil && u.Reason != "" && s.Connected(d.ID) {
+			s.taskAudit(ctx, t, d, "agent.update", "update of %q to %s undone: %s %s", d.Hostname, u.Version, u.Reason, u.Detail)
+			if u.Reason == proto.UpdateBlocked {
+				return outcome(false, s.deviceURL(d, ""), "Windows blocked the new agent (Smart App Control or an application control policy); version %s runs again", d.AgentVersion), nil
+			}
+			if u.Detail == "" {
+				return outcome(false, s.deviceURL(d, ""), "the update was undone; version %s runs again", d.AgentVersion), nil
+			}
+			return outcome(false, s.deviceURL(d, ""), "the update was undone; version %s runs again: %s", d.AgentVersion, u.Detail), nil
+		}
 		if x, err := s.store.Device(ctx, d.ID); err == nil && x.AgentVersion == pkg.Version && s.Connected(d.ID) {
 			return outcome(true, s.deviceURL(d, ""), "agent %s is running", pkg.Version), nil
 		}

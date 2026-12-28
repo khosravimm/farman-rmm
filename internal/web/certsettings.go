@@ -98,7 +98,7 @@ func (s *Server) handleCertSave(w http.ResponseWriter, r *http.Request) {
 			s.redirectErr(w, r, "/settings/certificate", err)
 			return
 		}
-		if err := s.TLS.Install(certPEM, keyPEM); err != nil {
+		if err := s.TLS.InstallUploaded(certPEM, keyPEM); err != nil {
 			s.serverError(w, r, err)
 			return
 		}
@@ -115,6 +115,9 @@ func (s *Server) handleCertSave(w http.ResponseWriter, r *http.Request) {
 	}
 	if c.Mode == "acme" {
 		c.CloudflareToken = s.certToken(c)
+		if old.Mode == "upload" {
+			s.TLS.markUploaded() // until there is one from Let's Encrypt
+		}
 		if err := s.TLS.Obtain(ctx, c, s.httpClient()); err != nil {
 			s.audit(r, "settings.certificate", "settings", "Let's Encrypt for %s failed: %v", c.Hostname, err)
 			s.redirectErr(w, r, "/settings/certificate", err)
@@ -179,7 +182,7 @@ func (s *Server) RunCertificates(ctx context.Context) {
 	t := time.NewTicker(12 * time.Hour)
 	defer t.Stop()
 	for {
-		if c := s.Cert(ctx); c.Mode == "acme" && s.TLS.NeedsRenewal() {
+		if c := s.Cert(ctx); c.Mode == "acme" && s.TLS.NeedsRenewal(c.Hostname) {
 			c.CloudflareToken = s.certToken(c)
 			if err := s.TLS.Obtain(ctx, c, s.httpClient()); err != nil {
 				s.log.Warn("certificate renewal failed", "host", c.Hostname, "err", err)

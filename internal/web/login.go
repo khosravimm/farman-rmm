@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -121,9 +122,15 @@ func (s *Server) requireUser(next http.HandlerFunc) http.Handler {
 			http.Redirect(w, r, "/account", http.StatusSeeOther)
 			return
 		}
+		// Some actions wait for a device longer than the two minutes that
+		// are enough for visitors (deleting a folder, reading events).
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(slowAction))
 		next(w, r)
 	})
 }
+
+// slowAction is longer than any action a page waits for.
+const slowAction = 10 * time.Minute
 
 func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -366,6 +373,13 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, x *store.Se
 	sec := s.security(r.Context())
 	life := time.Duration(sec.SessionHours) * time.Hour
 	tok, err := s.store.PromoteSession(r.Context(), x, life)
+	if errors.Is(err, store.ErrSessionEnded) {
+		// Signed out, or an administrator set a new password or reset the
+		// second factor while this sign-in was on its way.
+		s.clearSessionCookie(w, r)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return false
+	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return false
@@ -378,7 +392,10 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, x *store.Se
 	return true
 }
 
-type twoFAData struct{ Next string }
+type twoFAData struct {
+	Next string
+	Keys bool // a security key may answer
+}
 
 func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 	x, u := s.mfaUser(r)
@@ -391,12 +408,27 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := &twoFAData{Next: safeNext(r.FormValue("next"))}
+	if keys, err := s.keysHere(r, u.ID); err == nil {
+		d.Keys = len(keys) > 0
+	}
 	p := &Page{Title: "Two-factor sign-in", Data: d, Lang: s.lang(r, u)}
 	if r.Method == http.MethodGet {
 		s.render(w, r, http.StatusOK, "login2fa", p)
 		return
 	}
 	ip := clientIP(r)
+	// One code of an account after the other, from wherever they come. The
+	// place of the address is taken after that, so waiting for a slow
+	// directory holds up nobody else.
+	release, free := s.guard.hold(r.Context(), u.ID)
+	if !free {
+		if r.Context().Err() == nil {
+			p.Error = translate(p.Lang, errStepUpBusy.Error())
+			s.render(w, r, http.StatusTooManyRequests, "login2fa", p)
+		}
+		return
+	}
+	defer release()
 	leave, free := s.guard.enter(r.Context(), ip, false)
 	if !free {
 		return
@@ -408,25 +440,30 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
-	code := strings.TrimSpace(r.FormValue("code"))
-	ok, how := false, "authenticator code"
-	if len(strings.ReplaceAll(code, " ", "")) == 6 {
-		tf, err := s.store.GetTwoFactor(r.Context(), u.ID)
-		if err != nil {
-			s.serverError(w, r, err)
-			return
+	res, how, wrong := stepWrong, "", errWrongCode
+	var err error
+	if a := r.FormValue("key"); a != "" {
+		var k *store.SecurityKey
+		if res, k, err = s.checkKey(r, u, x.Hash, keyLogin, a); k != nil {
+			how = keyLabel(k.Name)
 		}
-		if step, good := auth.TOTPVerify(tf.Secret, code, s.now(), tf.LastStep); good {
-			ok, _ = s.store.UseTOTPStep(r.Context(), u.ID, step)
-		}
-	} else if code != "" {
-		ok, _ = s.store.UseRecoveryCode(r.Context(), u.ID, code)
-		how = "recovery code"
+		wrong = errKeyRefused
+	} else {
+		res, how, err = s.anyCode(r, u, r.FormValue("code"))
 	}
-	if !ok {
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if e := stepErr(res); e != nil {
+		p.Error = translate(p.Lang, e.Error())
+		s.render(w, r, http.StatusUnauthorized, "login2fa", p)
+		return
+	}
+	if res != stepRight {
 		s.guard.fail(r.Context(), ip, u.Username, "second factor")
 		s.auditAs(r, u.Username, "login.failed", "user:"+u.Username, "wrong second-factor code")
-		p.Error = p.T("The code is wrong or was already used.")
+		p.Error = translate(p.Lang, wrong.Error())
 		s.render(w, r, http.StatusUnauthorized, "login2fa", p)
 		return
 	}
@@ -444,6 +481,8 @@ type enrollData struct {
 	// who sets it up while signed in (Account; cancel goes back there).
 	Action  string
 	Account bool
+	More    bool   // a further app of an account that has one
+	Name    string // of the app, as entered
 }
 
 // handleEnroll sets up the mandatory authenticator app.
@@ -492,13 +531,20 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	}
 	step, ok := auth.TOTPVerify(secret, r.FormValue("code"), s.now(), 0)
 	if !ok {
-		s.guard.fail(r.Context(), clientIP(r), u.Username, "second factor setup")
-		p.Error = p.T("The code is wrong. Check that the time of your phone is correct and try again.")
+		// Not counted as an attack: the page showed the key, so there is
+		// nothing to guess, only phones with a wrong clock.
+		p.Error = translate(p.Lang, errSetupCode.Error())
+		d.Name = r.FormValue("name")
 		show(http.StatusBadRequest)
 		return
 	}
 	plain, hashed := auth.NewRecoveryCodes()
-	if err := s.store.EnableNewTOTP(r.Context(), u.ID, secret, step, hashed); err != nil {
+	err := s.store.EnableTOTP(r.Context(), u.ID, x.Hash, r.FormValue("name"), secret, step, hashed)
+	if errors.Is(err, store.ErrSessionEnded) || errors.Is(err, store.ErrFactorSet) {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -569,6 +615,11 @@ type loginGuard struct {
 	steps map[string][]time.Time // wrong step-up answers per session (stepup.go)
 	// apiFails: wrong API tokens of trusted API clients (apiclients.go)
 	apiFails map[string][]time.Time
+	// codes: wrong authenticator codes per user, for a day (factors.go);
+	// warned: when the user was told about them.
+	codes    map[string][]time.Time
+	blocking map[string]bool // addresses whose block is being stored
+	warned   map[string]time.Time
 	swept    time.Time
 }
 
@@ -582,7 +633,7 @@ const (
 )
 
 func newLoginGuard(st *store.Store, now func() time.Time) *loginGuard {
-	return &loginGuard{store: st, now: now, ips: map[string][]time.Time{}, users: map[string][]time.Time{}, steps: map[string][]time.Time{}, apiFails: map[string][]time.Time{}}
+	return &loginGuard{store: st, now: now, ips: map[string][]time.Time{}, users: map[string][]time.Time{}, steps: map[string][]time.Time{}, apiFails: map[string][]time.Time{}, codes: map[string][]time.Time{}, blocking: map[string]bool{}, warned: map[string]time.Time{}}
 }
 
 func (g *loginGuard) settings(ctx context.Context) SecuritySettings {
@@ -650,6 +701,14 @@ func (g *loginGuard) sweep(since time.Time) {
 			g.apiFails[k] = v
 		}
 	}
+	for k := range g.codes {
+		g.codesOver(k) // drops what is older than a day
+	}
+	for k, t := range g.warned {
+		if g.now().Sub(t) >= wrongCodesFor {
+			delete(g.warned, k)
+		}
+	}
 	// Step-up counts last as long as a session may.
 	for k, v := range g.steps {
 		if len(v) == 0 || g.now().Sub(v[len(v)-1]) > maxBlock {
@@ -676,13 +735,18 @@ func (g *loginGuard) enter(ctx context.Context, ip string, directory bool) (leav
 	if directory {
 		k = "directory " + k
 	}
+	return g.slot(ctx, k, signInsAtOnce)
+}
+
+// slot waits for one of n places under a name.
+func (g *loginGuard) slot(ctx context.Context, k string, n int) (leave func(), ok bool) {
 	g.mu.Lock()
 	if g.busy == nil {
 		g.busy = map[string]*ipSlots{}
 	}
 	x := g.busy[k]
 	if x == nil {
-		x = &ipSlots{ch: make(chan struct{}, signInsAtOnce)}
+		x = &ipSlots{ch: make(chan struct{}, n)}
 		g.busy[k] = x
 	}
 	x.refs++
@@ -711,7 +775,14 @@ func (g *loginGuard) blockedIn(ctx context.Context, scope, ip string) time.Time 
 	if isLoopback(ip) {
 		return time.Time{}
 	}
-	until, err := g.store.BlockedUntil(ctx, blockKey(scope, ip))
+	key := blockKey(scope, ip)
+	g.mu.Lock()
+	soon := g.blocking[key]
+	g.mu.Unlock()
+	if soon { // the block is being stored: nothing slips through meanwhile
+		return g.now().Add(time.Duration(g.settings(ctx).BlockMinutes) * time.Minute)
+	}
+	until, err := g.store.BlockedUntil(ctx, key)
 	if err != nil {
 		return time.Time{}
 	}
@@ -746,7 +817,18 @@ func (g *loginGuard) throttledUsers(ctx context.Context) []string {
 	defer g.mu.Unlock()
 	var out []string
 	for k, v := range g.users {
-		if len(prune(v, since)) >= 4*cfg.MaxAttempts {
+		n := 0 // (prune would change the list)
+		for _, t := range v {
+			if t.After(since) {
+				n++
+			}
+		}
+		if n >= 4*cfg.MaxAttempts {
+			out = append(out, k)
+		}
+	}
+	for k := range g.codes {
+		if g.codesOver(k) && !slices.Contains(out, k) {
 			out = append(out, k)
 		}
 	}
@@ -758,6 +840,7 @@ func (g *loginGuard) clearUser(username string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	delete(g.users, strings.ToLower(username))
+	delete(g.codes, strings.ToLower(username))
 }
 
 func (g *loginGuard) fail(ctx context.Context, ip, username, reason string) {
@@ -765,6 +848,9 @@ func (g *loginGuard) fail(ctx context.Context, ip, username, reason string) {
 }
 
 func (g *loginGuard) failIn(ctx context.Context, scope, ip, username, reason string) {
+	// Counted and blocked also when the browser is gone meanwhile.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
 	cfg := g.settings(ctx)
 	since := g.now().Add(-time.Duration(cfg.WindowMinutes) * time.Minute)
 	key := blockKey(scope, ip)
@@ -777,9 +863,9 @@ func (g *loginGuard) failIn(ctx context.Context, scope, ip, username, reason str
 	var block bool
 	if !isLoopback(ip) {
 		g.ips[key] = append(prune(g.ips[key], since), g.now())
-		if len(g.ips[key]) >= cfg.MaxAttempts {
+		if len(g.ips[key]) >= cfg.MaxAttempts && !g.blocking[key] {
 			block = true
-			delete(g.ips, key)
+			g.blocking[key] = true // blockedIn says so until the block is stored
 		}
 	}
 	g.mu.Unlock()
@@ -791,7 +877,16 @@ func (g *loginGuard) failIn(ctx context.Context, scope, ip, username, reason str
 			}
 			return min(b, maxBlock)
 		}
-		_, _ = g.store.BlockIP(ctx, key, d, reason)
+		_, err := g.store.BlockIP(ctx, key, d, reason)
+		g.mu.Lock()
+		delete(g.blocking, key)
+		if err == nil {
+			delete(g.ips, key)
+		}
+		g.mu.Unlock()
+		if err != nil { // still counted: the next failure tries again
+			return
+		}
 		_ = g.store.Audit(ctx, "-", ip, "login.blocked", "ip:"+key, "address blocked after failed sign-ins ("+reason+")")
 	}
 }

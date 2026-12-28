@@ -163,6 +163,8 @@ type Agent struct {
 	Metrics func(ctx context.Context) *proto.Metrics
 
 	key ed25519.PrivateKey
+	// updateFailed: the last update was undone (updatefail.go).
+	updateFailed atomic.Pointer[proto.UpdateFailed]
 	// lastInventory survives reconnects, so a server restart does not make
 	// every agent send its inventory again.
 	lastInventory time.Time
@@ -206,6 +208,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	a.key = key
 	helperDir = a.Dir
 	self = a
+	updating.Store(false)
+	replacing.Store(false)
+	sweepRuns(a.Dir)
 	a.runCtx = ctx
 	for _, n := range DirNotes() {
 		a.Log.Warn("data folder: " + n)
@@ -230,6 +235,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	// then too).
 	a.restoreIsolation(ctx)
 	go a.keepIsolationLoop(ctx)
+	a.updateFailed.Store(a.failedUpdate())
 	backoff := 2 * time.Second
 	for ctx.Err() == nil {
 		start := time.Now()
@@ -355,7 +361,7 @@ func (a *Agent) session(ctx context.Context) error {
 	// The commands offered here; the welcome says which results to send.
 	resume := a.kept.ids()
 	if err := sendMsg(ctx, ws, proto.TypeHello, proto.Hello{Protocol: proto.Version, DomainController: domainController(), AgentVersion: Version, Hostname: host,
-		OS: si.OS, OSVersion: si.OSVersion, OSBuild: si.OSBuild, BootTime: si.BootTime, LoggedOnUser: si.LoggedOnUser, Isolation: a.isolationReport(), Resume: resume}); err != nil {
+		OS: si.OS, OSVersion: si.OSVersion, OSBuild: si.OSBuild, BootTime: si.BootTime, LoggedOnUser: si.LoggedOnUser, Isolation: a.isolationReport(), Resume: resume, UpdateFailed: a.updateFailed.Load()}); err != nil {
 		return err
 	}
 	a.Log.Info("connected to the server", "server", a.Cfg.ServerURL)

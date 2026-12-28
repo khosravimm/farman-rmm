@@ -176,13 +176,18 @@ func (h *Helper) network(ctx context.Context, req Request, res Result) Result {
 	if err := os.WriteFile(path, []byte(networkFile(iface, c)), 0o644); err != nil { // #nosec G306 -- a network file
 		return fail(err)
 	}
+	var rerr error
+	oldName := ""
 	if c.Hostname != "" {
-		if _, err := h.Run(ctx, "hostnamectl", "set-hostname", c.Hostname); err != nil {
-			return fail(err)
+		if out, err := h.Run(ctx, "hostnamectl", "--static"); err == nil {
+			oldName = strings.TrimSpace(string(out))
 		}
+		_, rerr = h.Run(ctx, "hostnamectl", "set-hostname", c.Hostname)
 	}
-	_, _ = h.Run(ctx, "networkctl", "reload")
-	_, rerr := h.Run(ctx, "networkctl", "reconfigure", iface)
+	if rerr == nil {
+		_, _ = h.Run(ctx, "networkctl", "reload")
+		_, rerr = h.Run(ctx, "networkctl", "reconfigure", iface)
+	}
 	// A static address whose gateway does not answer would cut the
 	// appliance off: go back to the old settings.
 	if rerr == nil && !c.DHCP {
@@ -193,6 +198,9 @@ func (h *Helper) network(ctx context.Context, req Request, res Result) Result {
 			_ = os.WriteFile(path, old, 0o644) // #nosec G306 G703 -- the fixed network file
 		} else {
 			_ = os.Remove(path)
+		}
+		if oldName != "" && oldName != c.Hostname {
+			_, _ = h.Run(ctx, "hostnamectl", "set-hostname", oldName)
 		}
 		_, _ = h.Run(ctx, "networkctl", "reload")
 		_, _ = h.Run(ctx, "networkctl", "reconfigure", iface)

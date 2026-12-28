@@ -55,33 +55,46 @@ func TestUsersAndTwoFactor(t *testing.T) {
 	}
 
 	secret := auth.NewTOTPSecret()
-	if err := s.SetPendingTOTP(ctx, u.ID, secret); err != nil {
-		t.Fatal(err)
-	}
 	_, hashes := auth.NewRecoveryCodes()
-	if err := s.EnableTOTP(ctx, u.ID, 100, hashes); err != nil {
+	if err := s.EnableTOTP(ctx, u.ID, "no such session", "", secret, 100, hashes); !errors.Is(err, store.ErrSessionEnded) {
+		t.Fatalf("set up without a session: %v", err)
+	}
+	_, x, err := s.CreateSession(ctx, u.ID, store.StageFull, time.Hour, "10.0.0.5", "test")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetPendingTOTP(ctx, u.ID, auth.NewTOTPSecret()); err == nil {
-		t.Fatal("an enabled factor was replaced")
+	if err := s.AddAuthenticator(ctx, u.ID, x.Hash, "", secret, 100); err == nil {
+		t.Fatal("a further app without the first one")
+	}
+	if err := s.EnableTOTP(ctx, u.ID, x.Hash, " my\u202e phone ", secret, 100, hashes); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EnableTOTP(ctx, u.ID, x.Hash, "", auth.NewTOTPSecret(), 1, hashes); !errors.Is(err, store.ErrFactorSet) {
+		t.Fatalf("an enabled factor was replaced: %v", err)
 	}
 	tf, err := s.GetTwoFactor(ctx, u.ID)
-	if err != nil || !tf.Enabled || tf.Secret != secret || tf.LastStep != 100 {
+	if err != nil || !tf.Enabled || len(tf.Apps) != 1 || tf.Apps[0].Secret != secret || tf.Apps[0].LastStep != 100 || tf.Apps[0].Name != "my phone" {
 		t.Fatalf("two factor: %+v %v", tf, err)
 	}
+	app := tf.Apps[0].ID
 	var raw string
-	s.Pool().QueryRow(ctx, `SELECT totp_secret FROM users WHERE id=$1`, u.ID).Scan(&raw)
+	s.Pool().QueryRow(ctx, `SELECT secret FROM authenticators WHERE user_id=$1`, u.ID).Scan(&raw)
 	if raw == secret || raw == "" {
 		t.Fatal("TOTP secret not encrypted at rest")
 	}
-	if ok, _ := s.UseTOTPStep(ctx, u.ID, 100); ok {
+	if ok, _ := s.UseTOTPStep(ctx, u.ID, app, 100); ok {
 		t.Fatal("step replay accepted")
 	}
-	if ok, _ := s.UseTOTPStep(ctx, u.ID, 101); !ok {
+	if ok, _ := s.UseTOTPStep(ctx, u.ID, app, 101); !ok {
 		t.Fatal("next step rejected")
 	}
 	plain, hashes := auth.NewRecoveryCodes()
-	s.SetRecoveryCodes(ctx, u.ID, hashes)
+	if err := s.SetRecoveryCodes(ctx, u.ID, "gone", hashes); !errors.Is(err, store.ErrSessionEnded) {
+		t.Fatalf("recovery codes of an ended session: %v", err)
+	}
+	if err := s.SetRecoveryCodes(ctx, u.ID, x.Hash, hashes); err != nil {
+		t.Fatal(err)
+	}
 	if ok, _ := s.UseRecoveryCode(ctx, u.ID, plain[3]); !ok {
 		t.Fatal("recovery code rejected")
 	}
@@ -119,6 +132,10 @@ func TestSessions(t *testing.T) {
 	}
 	if _, err := s.SessionByToken(ctx, tok, 0); !errors.Is(err, store.ErrNotFound) {
 		t.Fatal("pre-auth token still valid after promotion")
+	}
+	// One sign-in is one session, and an ended one is none.
+	if _, err := s.PromoteSession(ctx, x, 8*time.Hour); !errors.Is(err, store.ErrSessionEnded) {
+		t.Fatalf("a sign-in that is gone became a session: %v", err)
 	}
 	got, err := s.SessionByToken(ctx, full, time.Hour)
 	if err != nil || got.Stage != store.StageFull {
