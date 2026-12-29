@@ -146,13 +146,17 @@ type ScriptJob struct {
 	Total, Pending, Running, Done, Failed, Expired int
 }
 
-// CreateJob stores a job with its devices (all pending).
-func (s *Store) CreateJob(ctx context.Context, j *ScriptJob, devices []int64) error {
+// CreateJob stores a job with its devices (all pending). With conditions it
+// is stored only when all are met (ErrAlready), together with them.
+func (s *Store) CreateJob(ctx context.Context, j *ScriptJob, devices []int64, once ...Once) error {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if err := checkOnce(ctx, tx, once); err != nil {
+		return err
+	}
 	j.CreatedAt = s.now()
 	if err := tx.QueryRow(ctx, `INSERT INTO script_jobs(script_id, schedule_id, name, shell, body, timeout, created_by, created_at, expires_at, token_id, policy_id)
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, j.ScriptID, j.ScheduleID, j.Name, j.Shell, j.Body, j.Timeout, j.CreatedBy, j.CreatedAt, j.ExpiresAt, j.TokenID, j.PolicyID).Scan(&j.ID); err != nil {
@@ -178,10 +182,12 @@ func scanJob(row interface{ Scan(...any) error }) (*ScriptJob, error) {
 }
 
 // Jobs lists the latest jobs; createdBy limits them to one user ("" all).
-func (s *Store) Jobs(ctx context.Context, createdBy string, scriptID int64, limit int) ([]ScriptJob, error) {
+// The counts hold only the devices u may see (nil: all).
+func (s *Store) Jobs(ctx context.Context, u *User, createdBy string, scriptID int64, limit int) ([]ScriptJob, error) {
 	rows, err := s.db.Query(ctx, `SELECT `+jobCols+` FROM script_jobs j LEFT JOIN script_job_devices d ON d.job_id=j.id
+			AND ($4 OR d.device_id IN (SELECT y.id FROM devices y JOIN sites x ON x.id=y.site_id JOIN user_customers uc ON uc.customer_id=x.customer_id WHERE uc.user_id=$5))
 		WHERE ($1 = '' OR j.created_by=$1) AND ($2::bigint = 0 OR j.script_id=$2)
-		GROUP BY j.id ORDER BY j.id DESC LIMIT $3`, createdBy, scriptID, limit)
+		GROUP BY j.id ORDER BY j.id DESC LIMIT $3`, createdBy, scriptID, limit, u == nil || u.IsAdmin() || u.AllCustomers, userID(u))
 	if err != nil {
 		return nil, err
 	}
@@ -215,11 +221,13 @@ type JobDevice struct {
 	TimedOut   bool
 	Error      string
 	UpdatedAt  time.Time
+	Before     bool // it ran before the device moved to its present customer
 }
 
 // JobDevices lists the devices of a job.
 func (s *Store) JobDevices(ctx context.Context, jobID int64) ([]JobDevice, error) {
-	rows, err := s.db.Query(ctx, `SELECT jd.device_id, COALESCE(NULLIF(d.name, ''), d.hostname), c.name, c.id, x.name, jd.status, jd.run_id, r.exit_code, COALESCE(r.timed_out, false), COALESCE(r.error, ''), jd.updated_at
+	rows, err := s.db.Query(ctx, `SELECT jd.device_id, COALESCE(NULLIF(d.name, ''), d.hostname), c.name, c.id, x.name, jd.status, jd.run_id, r.exit_code, COALESCE(r.timed_out, false), COALESCE(r.error, ''), jd.updated_at,
+		COALESCE(jd.status NOT IN ('pending', 'running') AND COALESCE(r.started_at, jd.updated_at) < d.customer_since, false)
 		FROM script_job_devices jd JOIN devices d ON d.id=jd.device_id JOIN sites x ON x.id=d.site_id JOIN customers c ON c.id=x.customer_id
 		LEFT JOIN script_runs r ON r.id=jd.run_id
 		WHERE jd.job_id=$1 ORDER BY lower(c.name), lower(COALESCE(NULLIF(d.name, ''), d.hostname))`, jobID)
@@ -230,7 +238,7 @@ func (s *Store) JobDevices(ctx context.Context, jobID int64) ([]JobDevice, error
 	var out []JobDevice
 	for rows.Next() {
 		var x JobDevice
-		if err := rows.Scan(&x.DeviceID, &x.Hostname, &x.Customer, &x.CustomerID, &x.Site, &x.Status, &x.RunID, &x.ExitCode, &x.TimedOut, &x.Error, &x.UpdatedAt); err != nil {
+		if err := rows.Scan(&x.DeviceID, &x.Hostname, &x.Customer, &x.CustomerID, &x.Site, &x.Status, &x.RunID, &x.ExitCode, &x.TimedOut, &x.Error, &x.UpdatedAt, &x.Before); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -304,6 +312,16 @@ func (s *Store) FinishJobRun(ctx context.Context, jobID, deviceID int64, status 
 			last_status=$3, job_id=EXCLUDED.job_id, run_id=EXCLUDED.run_id, updated_at=EXCLUDED.updated_at`,
 		jobID, deviceID, status, bad, runID, now)
 	return err
+}
+
+// CloseLostJobRuns is CloseLostTasks for job runs (live: jobs and devices of
+// the same index).
+func (s *Store) CloseLostJobRuns(ctx context.Context, liveJobs, liveDevices []int64, before time.Time) (int64, error) {
+	tag, err := s.db.Exec(ctx, `UPDATE script_job_devices jd SET status='failed', updated_at=$4
+		WHERE status='running' AND updated_at < $3
+		  AND NOT EXISTS (SELECT 1 FROM unnest($1::bigint[], $2::bigint[]) AS l(j, d) WHERE l.j=jd.job_id AND l.d=jd.device_id)`,
+		liveJobs, liveDevices, before, s.now())
+	return tag.RowsAffected(), err
 }
 
 // ExpireJobs marks pending runs of expired jobs; failRunning (server start)
@@ -420,16 +438,6 @@ func (s *Store) ScheduleCovers(ctx context.Context, id, deviceID int64) (bool, e
 		return ok && sc.Enabled, err
 	}
 	return false, nil
-}
-
-// MarkScheduleFired records the time a schedule created a job; it fails
-// (false) when another server process already did for the same time.
-func (s *Store) MarkScheduleFired(ctx context.Context, id int64, at time.Time) (bool, error) {
-	tag, err := s.db.Exec(ctx, `UPDATE script_schedules SET last_fired=$2 WHERE id=$1 AND (last_fired IS NULL OR last_fired < $2)`, id, at)
-	if err != nil {
-		return false, err
-	}
-	return tag.RowsAffected() == 1, nil
 }
 
 // ScriptRunToken is the API token that started a script run, by its task or

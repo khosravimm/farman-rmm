@@ -36,10 +36,23 @@ var errHold = fmt.Errorf("waits for an %s", store.RoleAdmin)
 // administrator put them there with their arguments. args is the argument
 // of the task as it is stored. winget upgrades only what is installed;
 // Chocolatey would also install what is missing, so all of it waits.
+// What takes a domain controller off the network waits too; starting a
+// service, starting it anew and calling a restart off do not.
 func needsApproval(d *store.Device, kind string, args json.RawMessage) bool {
 	switch kind {
-	case "ad.user.disable", "ad.user.reset_password", "ad.user.enable":
+	case "ad.user.create", "ad.user.disable", "ad.user.reset_password", "ad.user.enable":
 		return true
+	case "isolate":
+		return mayBeDC(d)
+	case "power":
+		var a proto.Power
+		return mayBeDC(d) && (json.Unmarshal(args, &a) != nil || a.Action != "cancel")
+	case "service":
+		var a serviceTask
+		return mayBeDC(d) && (json.Unmarshal(args, &a) != nil || a.Action == "stop")
+	case "patch.install": // with a restart at its end
+		var a patchInstallTask
+		return mayBeDC(d) && (json.Unmarshal(args, &a) != nil || a.Reboot)
 	case "script", "choco":
 		return mayBeDC(d)
 	case "winget":
@@ -95,6 +108,51 @@ type approvalRow struct {
 	Shell  string
 	As     string
 	Limit  int // seconds a script may run
+	// Details: what else the task holds, as it will run.
+	Details []approvalDetail
+}
+
+type approvalDetail struct{ Label, Value string }
+
+// approvalDetails are read from the stored argument, the same one the task
+// runs with.
+func approvalDetails(t *store.DeviceTask) (out []approvalDetail) {
+	add := func(label, v string) {
+		if v != "" {
+			out = append(out, approvalDetail{label, v})
+		}
+	}
+	switch t.Kind {
+	case "ad.user.create":
+		var a adTask
+		if json.Unmarshal(t.Args, &a) != nil {
+			return nil
+		}
+		add("Name", strings.TrimSpace(a.GivenName+" "+a.Surname))
+		add("User name", a.SAM)
+		add("User principal name", a.UPN)
+		add("Email", a.Mail)
+		add("Unit", a.OU)
+		add("Groups", orDefault(strings.Join(a.Groups, ", "), "—"))
+		add("Same groups as", a.CopyOf)
+		add("Groups that are not copied", strings.Join(leftOutText(a.LeftOut), ", "))
+	case "power":
+		var a proto.Power
+		if json.Unmarshal(t.Args, &a) == nil {
+			add("Message", a.Message)
+		}
+	case "isolate":
+		var a proto.Isolate
+		if json.Unmarshal(t.Args, &a) == nil {
+			add("Message", a.Message)
+		}
+	case "patch.install":
+		var a patchInstallTask
+		if json.Unmarshal(t.Args, &a) == nil {
+			add("Updates", strings.Join(a.Titles, ", "))
+		}
+	}
+	return out
 }
 
 func (s *Server) approvalRows(ctx context.Context) ([]approvalRow, error) {
@@ -108,7 +166,7 @@ func (s *Server) approvalRows(ctx context.Context) ([]approvalRow, error) {
 		if err != nil {
 			continue
 		}
-		row := approvalRow{T: t, D: d}
+		row := approvalRow{T: t, D: d, Details: approvalDetails(&t)}
 		if t.Kind == "script" {
 			var a scriptTask
 			if json.Unmarshal(t.Args, &a) == nil {
@@ -161,6 +219,24 @@ func (s *Server) showApprovals(w http.ResponseWriter, r *http.Request, status in
 	s.render(w, r, status, "approvals", &Page{Title: "Approvals", Nav: "approvals", Data: &approvalsData{Rows: rows, Passages: waiting}, Error: errMsg})
 }
 
+// errOwnFullZit: a FullZit that also says who the administrators are could
+// otherwise answer its own question.
+var errOwnFullZit = uiErr("You signed in through the FullZit that asks for this. Another administrator, who does not sign in through it, has to decide.")
+
+// ownFullZit reports whether the user signs in through the FullZit whose
+// token (id) made a request.
+func (s *Server) ownFullZit(ctx context.Context, u *store.User, id int64) bool {
+	if u.Source != "sso" {
+		return false
+	}
+	t, err := s.store.APITokenByID(ctx, id)
+	if err != nil || t.ConnectionID == nil {
+		return false // without its token the request does not run anyway
+	}
+	c, err := s.store.ConnectionByID(ctx, *t.ConnectionID)
+	return err != nil || s.ssoIs(ctx, c.Origin)
+}
+
 func (s *Server) handleApproval(w http.ResponseWriter, r *http.Request) {
 	u := userFrom(r)
 	id, ok := pathID(r, "tid")
@@ -196,6 +272,10 @@ func (s *Server) handleApproval(w http.ResponseWriter, r *http.Request) {
 		s.redirect(w, r, "/approvals", "The request was refused.")
 		return
 	}
+	if t.TokenID != nil && s.ownFullZit(r.Context(), u, *t.TokenID) {
+		s.showApprovals(w, r, http.StatusBadRequest, s.errText(r, errOwnFullZit))
+		return
+	}
 	wrong := errWrongCode
 	if !u.TOTPEnabled {
 		wrong = errWrongPassword
@@ -219,6 +299,12 @@ func (s *Server) handleApproval(w http.ResponseWriter, r *http.Request) {
 		var a scriptTask
 		if json.Unmarshal(t.Args, &a) == nil {
 			detail = "\n--- script ---\n" + clip(a.Script, auditScript)
+		}
+	}
+	if t.Kind == "ad.user.create" {
+		var a adTask
+		if json.Unmarshal(t.Args, &a) == nil {
+			detail = ": " + a.text()
 		}
 	}
 	s.audit(r, "approval.allow", deviceTarget(d), "approved %s on %q (task #%d, asked by %s)%s", title, d.Hostname, t.ID, t.CreatedBy, detail)

@@ -2,8 +2,10 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,25 +27,28 @@ func (s *Server) RunMonitor(ctx context.Context) {
 		s.log.Warn("script checks: cannot reset the interrupted ones", "err", err)
 	}
 	s.every(ctx, "alerts", time.Minute, s.CheckAlerts)
-	s.every(ctx, "patch schedule", time.Minute, s.RunPatchSchedule)
-	s.every(ctx, "script schedules", time.Minute, s.RunSchedules)
-	s.every(ctx, "policy automations", time.Minute, s.RunPolicyAutomations)
-	s.every(ctx, "program updates", time.Minute, s.RunAppUpdates)
-	s.every(ctx, "restarts", time.Minute, s.RunRestarts)
+	// What a restored console does by itself waits (restored.go).
+	s.every(ctx, "patch schedule", time.Minute, s.automatic(s.RunPatchSchedule))
+	s.every(ctx, "script schedules", time.Minute, s.automatic(s.RunSchedules))
+	s.every(ctx, "policy automations", time.Minute, s.automatic(s.RunPolicyAutomations))
+	s.every(ctx, "program updates", time.Minute, s.automatic(s.RunAppUpdates))
+	s.every(ctx, "restarts", time.Minute, s.automatic(s.RunRestarts))
+	s.every(ctx, "jobs", time.Minute, s.DispatchJobs)
+	s.every(ctx, "agent updates", 10*time.Minute, s.automatic(s.RunAgentUpdates))
 	s.every(ctx, "network checks", time.Minute, s.RunNetChecks)
 	s.every(ctx, "disk health", time.Minute, s.RunDiskHealth)
 	s.every(ctx, "monitors", time.Minute, s.RunMonitorChecks)
-	s.every(ctx, "script checks", time.Minute, s.RunScriptChecks)
+	s.every(ctx, "script checks", time.Minute, s.automatic(s.RunScriptChecks))
 	s.every(ctx, "vulnerability scan", time.Minute, s.RunVulnScan)
-	s.every(ctx, "required software", requiredEvery, func(ctx context.Context) {
-		s.RunRequiredSoftware(ctx)
-		s.RunBitLocker(ctx)
-	})
+	s.every(ctx, "required software", requiredEvery, s.automatic(s.RunRequiredSoftware))
+	s.every(ctx, "bitlocker", requiredEvery, s.automatic(s.RunBitLocker))
 	s.every(ctx, "tasks", time.Minute, s.DispatchTasks)
 	s.every(ctx, "network passages", 30*time.Second, s.RunPassages)
-	s.every(ctx, "reports", time.Minute, s.RunReports)
+	s.every(ctx, "reports", time.Minute, s.automatic(s.RunReports))
 	s.every(ctx, "metric history", 10*time.Minute, s.RunMetricHistory)
-	s.every(ctx, "console backup", time.Minute, s.RunBackups)
+	// Also the backup: a copy of the console would prune the backups the
+	// live one keeps in the same SFTP folder.
+	s.every(ctx, "console backup", time.Minute, s.automatic(s.RunBackups))
 	<-ctx.Done()
 }
 
@@ -82,14 +87,28 @@ func (s *Server) CheckAlerts(ctx context.Context) {
 		s.log.Error("monitor: cannot load devices", "err", err)
 		return
 	}
-	opened, resolved, err := s.store.SyncAlerts(ctx, conds, keep, release, keepKinds)
-	if err != nil {
-		s.log.Error("monitor: cannot update alerts", "err", err)
-		return
-	}
 	names := map[int64]store.MonitorState{}
 	for _, d := range states {
 		names[d.ID] = d
+	}
+	opened, resolved, err := s.store.SyncAlerts(ctx, conds, keep, release, keepKinds)
+	var skipped *store.AlertsSkipped
+	if err != nil && !errors.As(err, &skipped) {
+		s.log.Error("monitor: cannot update alerts", "err", err)
+		s.noteUnsaved(ctx, m, map[int64]error{0: err}, names)
+		return
+	}
+	if skipped != nil {
+		s.log.Error("monitor: cannot update the alerts of some devices", "devices", len(skipped.Devices))
+		s.noteUnsaved(ctx, m, skipped.Devices, names)
+	} else {
+		s.noteUnsaved(ctx, m, nil, names)
+	}
+	if s.held(ctx) {
+		// The alerts show in the console; nothing is sent, also not later
+		// all at once.
+		s.skipAlertMail(ctx, opened)
+		return
 	}
 	s.retryAlertMail(ctx, m, names)
 	if len(opened) == 0 && len(resolved) == 0 {
@@ -296,10 +315,10 @@ func alertEmail(alerts []store.Alert, devs map[int64]store.MonitorState) (subjec
 		}
 		title := alertTitles[a.Kind]
 		if a.Key != "" {
-			title += " (" + a.Key + ")"
+			title += " (" + store.CleanAlertText(a.Key, len(a.Key)) + ")"
 		}
 		fmt.Fprintf(&b, "[%s] %s\n  Device:   %s\n  Customer: %s / %s\n  Details:  %s\n  Since:    %s\n\n",
-			state, title, d.Hostname, d.Customer, d.Site, a.Message, a.OpenedAt.Local().Format("2006-01-02 15:04"))
+			state, title, d.Hostname, d.Customer, d.Site, store.CleanAlertText(a.Message, len(a.Message)), a.OpenedAt.Local().Format("2006-01-02 15:04"))
 	}
 	b.WriteString("-- \nRMMZit · sent because alert emails are switched on in Settings → Monitoring.\n")
 	return subject, b.String()
@@ -425,6 +444,50 @@ func (s *Server) quietDevices(pr *policyResolver) map[int64]bool {
 // sourceFailLimit is how many alert checks in a row (one a minute) a source
 // may fail before an audit entry says so.
 const sourceFailLimit = 10
+
+// noteUnsaved counts the alert checks in a row whose alerts could not be
+// stored, per device (0: none at all): at sourceFailLimit one audit entry
+// and, where alert emails are on, one email, because a computer without
+// alerts looks like one without problems (the caller holds s.alerts).
+func (s *Server) noteUnsaved(ctx context.Context, m MonitoringSettings, failed map[int64]error, names map[int64]store.MonitorState) {
+	for id := range s.unsaved {
+		if failed[id] == nil {
+			delete(s.unsaved, id)
+		}
+	}
+	var lines []string
+	for id, err := range failed {
+		if s.unsaved == nil {
+			s.unsaved = map[int64]int{}
+		}
+		s.unsaved[id]++
+		if s.unsaved[id] != sourceFailLimit {
+			continue
+		}
+		what, target := "the alerts of all devices", "settings"
+		if id != 0 {
+			what, target = fmt.Sprintf("the alerts of %q", names[id].Hostname), "device:"+strconv.FormatInt(id, 10)
+		}
+		text := "alerts: " + what + " could not be stored for 10 minutes"
+		s.log.Error(text, "err", err)
+		_ = s.store.Audit(ctx, "-", "server", "alert.store.failed", target, text+": "+clipText(err.Error(), 500))
+		lines = append(lines, text)
+	}
+	if len(lines) == 0 || !m.EmailOnOpen || len(m.Recipients) == 0 || s.held(ctx) {
+		return
+	}
+	e := s.Email(ctx)
+	if !e.Configured() {
+		return
+	}
+	go func() { // #nosec G118 -- the mail outlives this check; own timeout
+		mctx, cancel := context.WithTimeout(context.Background(), alertMailTimeout)
+		defer cancel()
+		if err := s.sendAlertMail(mctx, e, m.Recipients, "RMMZit: alerts cannot be stored", strings.Join(lines, "\n")+"\n\nNew alerts may be missing until this is solved. The server log has the reason.\n"); err != nil {
+			s.log.Error("alert email failed", "err", err)
+		}
+	}()
+}
 
 // noteSources counts the alert checks in a row each source could not be
 // read: at sourceFailLimit one audit entry, and one more when it reads

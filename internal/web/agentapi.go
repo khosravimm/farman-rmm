@@ -111,6 +111,9 @@ type hub struct {
 	// askedInv when it was last asked for again.
 	lostInv  map[int64]bool
 	askedInv map[int64]time.Time
+	// budgets are the message budgets of the devices: a new connection goes
+	// on with what the last one left.
+	budgets map[int64]*msgBudget
 }
 
 // callSet maps the IDs of a device's commands to the calls waiting for them.
@@ -229,10 +232,9 @@ type agentConn struct {
 	hello  chan struct{}
 	resume map[string]bool
 
-	// Handling goroutine only (no lock): the message budget, what the message being
-	// handled cost, and the last metrics sample.
-	tokens     float64
-	refilled   time.Time
+	*msgBudget
+	// Handling goroutine only (no lock): what the message being handled
+	// cost, and the last metrics sample.
 	charged    float64
 	helloed    bool // the agent's hello was handled
 	warned     time.Time
@@ -679,6 +681,13 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		agentError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	// Connecting costs too: a loop of new connections must not get around
+	// the message budget. The agent tries again after its usual pause.
+	budget := s.hub.budgetOf(d.ID)
+	if !budget.enter(s.now()) {
+		agentError(w, http.StatusTooManyRequests, "too many connections of this device; try again later")
+		return
+	}
 	// No context takeover: a kept compression context costs 1.2 MB per agent;
 	// the server seldom writes to an agent, so a pooled compressor is enough.
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionNoContextTakeover})
@@ -687,7 +696,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 	}
 	ws.SetReadLimit(proto.MaxMessageSize)
 	ctx, cancel := context.WithCancel(context.Background())
-	c := &agentConn{deviceID: d.ID, agentID: d.AgentID, ws: ws, ctx: ctx, cancel: cancel, calls: s.hub.callsOf(d.ID), hello: make(chan struct{})}
+	c := &agentConn{deviceID: d.ID, agentID: d.AgentID, ws: ws, ctx: ctx, cancel: cancel, calls: s.hub.callsOf(d.ID), hello: make(chan struct{}), msgBudget: budget}
 	s.hub.add(c)
 	ip := clientIP(r)
 	q := newMsgQueue()
@@ -910,7 +919,55 @@ const (
 	maxAgentDisks    = 64
 	maxStoppedAuto   = 500
 	maxAgentSoftware = 5000
+	maxFirewalls     = 16 // Windows has three profiles
+	maxArrays        = 64
+	maxAgentName     = 200 // bytes of a name (profile, disk, array)
 )
+
+// cleanFirewall keeps up to maxFirewalls profiles with names of a sane
+// length: the name becomes the key of an alert.
+func cleanFirewall(in []proto.Firewall) []proto.Firewall {
+	if len(in) > maxFirewalls {
+		in = in[:maxFirewalls]
+	}
+	for i := range in {
+		in[i].Profile = store.CleanAlertText(in[i].Profile, maxAgentName)
+	}
+	return in
+}
+
+// cleanDiskHealth applies the limits to a disk health report.
+func cleanDiskHealth(h *proto.DiskHealth) {
+	c := func(s *string) { *s = store.CleanAlertText(*s, maxAgentName) }
+	if len(h.Disks) > maxAgentDisks {
+		h.Disks = h.Disks[:maxAgentDisks]
+	}
+	for i := range h.Disks {
+		d := &h.Disks[i]
+		c(&d.Model)
+		c(&d.Serial)
+		c(&d.Media)
+		c(&d.Bus)
+		c(&d.Health)
+		c(&d.Status)
+	}
+	if len(h.Arrays) > maxArrays {
+		h.Arrays = h.Arrays[:maxArrays]
+	}
+	for i := range h.Arrays {
+		a := &h.Arrays[i]
+		c(&a.Name)
+		c(&a.Level)
+		c(&a.Health)
+		c(&a.State)
+	}
+	if len(h.Errors) > maxAgentDisks {
+		h.Errors = h.Errors[:maxAgentDisks]
+	}
+	for i := range h.Errors {
+		h.Errors[i] = store.CleanAlertText(h.Errors[i], 1000)
+	}
+}
 
 // decodeAgentMessage decodes the data of an agent message and applies the
 // limits; it touches nothing (fuzzed in FuzzDecodeAgentMessage).
@@ -933,6 +990,9 @@ func decodeAgentMessage(env proto.Envelope) (agentMsg, error) {
 			if len(mt.StoppedServices) > proto.MaxInventoryStopped {
 				mt.StoppedServices = mt.StoppedServices[:proto.MaxInventoryStopped]
 			}
+			if mt.Security != nil {
+				mt.Security.Firewall = cleanFirewall(mt.Security.Firewall)
+			}
 		}
 	case proto.TypeResult:
 		m.Result = new(proto.Result)
@@ -944,6 +1004,7 @@ func decodeAgentMessage(env proto.Envelope) (agentMsg, error) {
 		m.Inventory = new(proto.Inventory)
 		if err = json.Unmarshal(env.Data, m.Inventory); err == nil {
 			inv := m.Inventory
+			inv.Firewall = cleanFirewall(inv.Firewall)
 			if len(inv.Software) > maxAgentSoftware {
 				inv.Software = inv.Software[:maxAgentSoftware]
 			}
@@ -1069,7 +1130,7 @@ func (s *Server) commandPub() []byte {
 	return s.CommandKey.Public().(ed25519.PublicKey)
 }
 
-// Message budget of one agent channel (a token bucket): a compromised or
+// Message budget of one device (a token bucket): a compromised or
 // broken agent must not flood the server or the database. Every message
 // costs 1 plus 1 per 256 KB, taken before it is decoded; the report types
 // that write much (inventory, Windows Update report) 9 more. A healthy
@@ -1079,7 +1140,41 @@ func (s *Server) commandPub() []byte {
 const (
 	agentBurst  = 100.0
 	agentRefill = 2.0 // tokens per second
+	// connectCost is what a new connection costs; connectRoom must be left
+	// after it for the hello.
+	connectCost = 5.0
+	connectRoom = 5.0
 )
+
+// msgBudget is shared by the connections of a device: the end of an old one
+// may still be handled while the new one is open.
+type msgBudget struct {
+	mu       sync.Mutex
+	tokens   float64
+	refilled time.Time
+}
+
+// budgetOf is the message budget of a device.
+func (h *hub) budgetOf(id int64) *msgBudget {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.budgets == nil {
+		h.budgets = map[int64]*msgBudget{}
+	}
+	if h.budgets[id] == nil {
+		h.budgets[id] = &msgBudget{}
+	}
+	return h.budgets[id]
+}
+
+// enter charges a new connection (false: too many of them).
+func (b *msgBudget) enter(now time.Time) bool {
+	if !b.take(now, connectCost+connectRoom) {
+		return false
+	}
+	b.refund(connectRoom)
+	return true
+}
 
 // sizeCost is what reading a message of n bytes costs.
 func sizeCost(n int) float64 { return 1 + float64(n>>18) }
@@ -1104,7 +1199,11 @@ func (c *agentConn) admit(now time.Time, n int) bool {
 }
 
 // refund gives the cost of a message back.
-func (c *agentConn) refund(cost float64) { c.tokens = min(agentBurst, c.tokens+cost) }
+func (b *msgBudget) refund(cost float64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.tokens = min(agentBurst, b.tokens+cost)
+}
 
 // dropped logs, at most once a minute, that messages are dropped.
 func (c *agentConn) dropped(s *Server, d *store.Device, now time.Time, typ string) {
@@ -1114,18 +1213,22 @@ func (c *agentConn) dropped(s *Server, d *store.Device, now time.Time, typ strin
 	}
 }
 
-// take takes cost from the budget of the channel (false: not enough left).
-func (c *agentConn) take(now time.Time, cost float64) bool {
-	if c.refilled.IsZero() {
-		c.tokens = agentBurst
-	} else if d := now.Sub(c.refilled).Seconds(); d > 0 {
-		c.tokens = min(agentBurst, c.tokens+d*agentRefill)
+// take takes cost from the budget (false: not enough left).
+func (b *msgBudget) take(now time.Time, cost float64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.refilled.IsZero() {
+		b.tokens = agentBurst
+	} else if d := now.Sub(b.refilled).Seconds(); d > 0 {
+		b.tokens = min(agentBurst, b.tokens+d*agentRefill)
+	} else if d > -300 {
+		now = b.refilled // a late message of the connection before: these seconds are counted
 	}
-	c.refilled = now
-	if c.tokens < cost {
+	b.refilled = now
+	if b.tokens < cost {
 		return false
 	}
-	c.tokens -= cost
+	b.tokens -= cost
 	return true
 }
 

@@ -35,17 +35,19 @@ type APIToken struct {
 	// ManageAD: an action token of a connection that may manage domain
 	// accounts.
 	ManageAD bool
+	// CreateAD: ... that may ask for new domain accounts.
+	CreateAD bool
 	// LanPassage: an action token of a connection that may open network
 	// passages.
 	LanPassage bool
 }
 
-const tokenCols = `id, user_id, name, role, created_at, expires_at, last_used_at, run_as_user, connection_id, connection_kind, source_address, manage_ad, lan_passage` // #nosec G101 -- column names
+const tokenCols = `id, user_id, name, role, created_at, expires_at, last_used_at, run_as_user, connection_id, connection_kind, source_address, manage_ad, create_ad, lan_passage` // #nosec G101 -- column names
 
 func scanToken(row interface{ Scan(...any) error }) (*APIToken, error) {
 	var t APIToken
 	if err := row.Scan(&t.ID, &t.UserID, &t.Name, &t.Role, &t.CreatedAt, &t.ExpiresAt, &t.LastUsedAt, &t.RunAsUser,
-		&t.ConnectionID, &t.ConnectionKind, &t.SourceAddress, &t.ManageAD, &t.LanPassage); err != nil {
+		&t.ConnectionID, &t.ConnectionKind, &t.SourceAddress, &t.ManageAD, &t.CreateAD, &t.LanPassage); err != nil {
 		return nil, notFound(err)
 	}
 	return &t, nil
@@ -57,6 +59,9 @@ type APITokenOptions struct {
 	// SourceAddress limits it to addresses and networks (checked before,
 	// with a space between them; "": everywhere).
 	SourceAddress string
+	// Session is the hash of the session it is made in, which must still
+	// exist ("": not made in a browser).
+	Session string
 }
 
 var roleRank = map[string]int{RoleReadOnly: 1, RoleTechnician: 2, RoleAdmin: 3}
@@ -96,9 +101,27 @@ func (s *Store) CreateAPITokenWith(ctx context.Context, u *User, name, role stri
 		t.ExpiresAt = &e
 	}
 	secret := TokenPrefix + auth.RandomToken(32)
-	err := s.db.QueryRow(ctx, `INSERT INTO api_tokens(user_id, name, role, token_hash, created_at, expires_at, run_as_user, source_address) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	defer tx.Rollback(ctx)
+	if opt.Session != "" {
+		// A reset of the account that is on its way deletes all tokens; a
+		// token made after it must not come out of a session it ended.
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id=$1 FOR SHARE`, u.ID); err != nil {
+			return "", nil, err
+		}
+		if err := liveSession(ctx, tx, u.ID, opt.Session); err != nil {
+			return "", nil, err
+		}
+	}
+	err = tx.QueryRow(ctx, `INSERT INTO api_tokens(user_id, name, role, token_hash, created_at, expires_at, run_as_user, source_address) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
 		t.UserID, t.Name, t.Role, auth.HashToken("api", secret), t.CreatedAt, t.ExpiresAt, t.RunAsUser, t.SourceAddress).Scan(&t.ID)
-	return secret, t, err
+	if err != nil {
+		return "", nil, err
+	}
+	return secret, t, tx.Commit(ctx)
 }
 
 // APITokens lists the tokens of a user.
@@ -194,11 +217,11 @@ func (s *Store) TokenExists(ctx context.Context, id int64) (bool, error) {
 }
 
 // TokenManagesAD reports whether the token id may manage domain accounts
-// now: ordinary tokens may (their role decides), a token of a FullZit
+// (create: make new ones) now: ordinary tokens may (their role decides), a token of a FullZit
 // connection only with that right.
-func (s *Store) TokenManagesAD(ctx context.Context, id int64) (bool, error) {
+func (s *Store) TokenManagesAD(ctx context.Context, id int64, create bool) (bool, error) {
 	var ok bool
-	err := s.db.QueryRow(ctx, `SELECT COALESCE((SELECT connection_id IS NULL OR manage_ad FROM api_tokens WHERE id=$1), false)`, id).Scan(&ok)
+	err := s.db.QueryRow(ctx, `SELECT COALESCE((SELECT connection_id IS NULL OR CASE WHEN $2 THEN create_ad ELSE manage_ad END FROM api_tokens WHERE id=$1), false)`, id, create).Scan(&ok)
 	return ok, err
 }
 
