@@ -24,3 +24,6 @@ An exact-match Nginx HTTPS route `/agent-distribution/rmmzit-agent-linux-amd64` 
 - [ ] Automated integration tests and release checklist enforce above; installation documentation and changelog updated before closure.
 
 This record is not evidence of a source-code fix or implemented CI gate.
+
+## 2027-01-01 Linux deployment update
+Farman overlay in tools/agent-distribution. Runs 8006, 8008, 8009, 8010 verified HTTPS, ARM64 byte equality, AMD64 verification from a second host, simulated failure rejection and checksum service. Native 8443 remains authenticated. Pending authenticated UI, enrollment, ARM execution and upgrade testing.

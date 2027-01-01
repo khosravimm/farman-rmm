@@ -1,0 +1,7 @@
+[Unit]
+Description=Watch packaged Farman Linux agents
+[Path]
+PathChanged=/usr/share/rmmzit/downloads/rmmzit-agent-linux-amd64
+PathChanged=/usr/share/rmmzit/downloads/rmmzit-agent-linux-arm64
+[Install]
+WantedBy=multi-user.target
