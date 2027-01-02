@@ -15,7 +15,7 @@
 <h2 id="windows">Windows</h2>
 <p>Preuzmite MSI na stranici lokacije (<b>Preuzmi agenta (MSI, 64-bit)</b>) i ili ga pokrenite dvoklikom i nalepite kod, ili ga instalirajte tiho, na primer preko Group Policy-ja, Intune-a ili skripte:</p>
 <pre>msiexec /i rmmzit-agent-x64.msi /qn ENROLLCODE="RZ1-…"</pre>
-<p>Agent radi kao Windows servis <i>RMMZit Agent</i>. Mala ikonica pored sata pokazuje da li je povezan (zelena) i otvara prozor sa serverom i time ko upravlja računarom.</p>
+<p>Agent radi kao Windows servis <i>RMMZit Agent</i>. Mala ikonica pored sata pokazuje da li je povezan (zelena) i otvara prozor sa serverom i time ko upravlja računarom. Ako je Windows posle pokretanja previše spor i prestane da čeka servis, zakazani zadatak <i>RMMZit Agent start</i> ga pokreće za nekoliko minuta. Servis koji je neko zaustavio ili onemogućio ostaje kakav jeste.</p>
 <p>Ikonica, njen prozor i pitanje za restart koriste jezik prikaza Windowsa korisnika (jedan od 14 jezika konzole, inače engleski).</p>
 <p>Bez MSI-ja (PowerShell kao administrator):</p>
 <pre>.\rmmzit-agent.exe enroll --code "RZ1-…"
@@ -32,7 +32,7 @@ sudo ./rmmzit-agent-linux-amd64 install --code "RZ1-…"</pre>
 <pre>msiexec /i rmmzit-agent-x64.msi /qn ENROLLCODE="RZ1-…" DEVICENAME="SERVER-MADRID-01"
 sudo ./rmmzit-agent-linux-amd64 install --code "RZ1-…" --name SERVER-MADRID-01</pre>
 <p>Ime se koristi samo kada se računar prijavljuje (agent i server 0.15 ili noviji). Ažuriranja i ponovne instalacije prijavljenog agenta ga ne menjaju, pa ime promenjeno u konzoli ostaje. Vidite <a href="/docs/devices#name">Prikazno ime i lokacija</a>.</p>
-<p>Da biste računar koji već ima agenta prebacili na drugu lokaciju ili server, pokrenite kao administrator <code>rmmzit-agent enroll --force --code "RZ1-…"</code> (Windows: <code>"C:\Program Files\RMMZit Agent\rmmzit-agent.exe"</code>) i restartujte servis agenta. Stara prijava se čuva dok nova ne uspe. Popravka (repair) instaliranog paketa nikad ne menja prijavu.</p>
+<p>Da biste računar koji već ima agenta prebacili na drugu lokaciju ili server, pokrenite kao administrator <code>rmmzit-agent enroll --force --code "RZ1-…"</code> (Windows: <code>"C:\Program Files\RMMZit Agent\rmmzit-agent.exe"</code>) i restartujte servis agenta. Stara prijava se čuva dok nova ne uspe. Popravka (repair) instaliranog paketa nikad ne menja prijavu. Ako novi server nije dostupan ceo dan, agent ponovo koristi staru prijavu.</p>
 <h2 id="updates">Ažuriranje agenata</h2>
 <p>Server nosi instalacije agenata svoje verzije. U <a href="/settings/agents">Podešavanja → Ažuriranje agenata</a> vidite koji su agenti zastareli, ažurirate ih sve odjednom ili pustite da se zastareli agenti sami ažuriraju kad se povežu. Pojedinačni agent se ažurira na stranici uređaja. Agent preuzima instalaciju preko svoje šifrovane veze i instalira je samo ako se poklapa sa SHA-256 iz potpisane komande. Tu možete otpremiti i drugu instalaciju (MSI ili Linux agenta). Ažuriranje koje nije uspelo se ponovo pokušava posle jednog dana, najviše tri puta, jer je uređaj pri svakom pokušaju oko minut van mreže; ono koje je Windows blokirao (Smart App Control) se ne ponavlja samo. Stranica uređaja i ova lista prikazuju razlog. Dugme <b>Pokušaj ponovo</b> na stranici uređaja ga ponavlja; novija verzija se pokušava u svakom slučaju.</p>
 

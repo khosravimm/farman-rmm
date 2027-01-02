@@ -185,10 +185,16 @@ func (s *Server) handleEmailTest(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
-	err := sendMail(ctx, e, to, "RMMZit test email", "This is a test email from the RMMZit console.\nAlert emails will arrive like this one.\n")
+	refused, err := sendMailParts(ctx, e, to, time.Now(), "RMMZit test email", "This is a test email from the RMMZit console.\nAlert emails will arrive like this one.\n", "")
 	if err != nil {
 		s.audit(r, "settings.email.test", "settings", "test email failed: %v", err)
 		s.redirect(w, r, "/settings/monitoring", "The test email failed: "+err.Error())
+		return
+	}
+	if len(refused) > 0 {
+		why := refused.String()
+		s.audit(r, "settings.email.test", "settings", "test email sent, but refused for %s", why)
+		s.redirectErr(w, r, "/settings/monitoring", uiErrf("The test email was sent, but the mail server refused these recipients: %s", why))
 		return
 	}
 	s.audit(r, "settings.email.test", "settings", "test email sent to %v", to)

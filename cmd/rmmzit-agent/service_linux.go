@@ -41,7 +41,7 @@ WantedBy=multi-user.target
 
 func isService() bool { return false }
 
-func runService(string) error { return errors.New("systemd runs: rmmzit-agent run") }
+func runService() error { return errors.New("systemd runs: rmmzit-agent run") }
 
 func systemctl(args ...string) error {
 	out, err := exec.Command("systemctl", args...).CombinedOutput() // #nosec G204 -- fixed arguments
@@ -76,10 +76,20 @@ func copySelf() error {
 		_ = dst.Close()
 		return err
 	}
-	if err := dst.Close(); err != nil {
+	// On the disk before it gets the name (a power cut).
+	err = dst.Sync()
+	if cerr := dst.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
-	return os.Rename(tmp, linuxBin)
+	if err := os.Rename(tmp, linuxBin); err != nil {
+		return err
+	}
+	agent.SyncDir(filepath.Dir(linuxBin))
+	return nil
 }
 
 func installService(code, name string) error {
@@ -148,6 +158,7 @@ func uninstallService() error {
 		fmt.Println("warning:", err)
 		logLine(agent.DefaultDir(), "uninstall: "+err.Error())
 	}
+	agent.ForgetNeedrestart()
 	_ = os.Remove(linuxBin)
 	fmt.Println("The RMMZit agent is removed.")
 	return nil
